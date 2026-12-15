@@ -91,4 +91,5 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | [TaskLang specification](docs/DSL_SPEC.md) | Commands, grammar, semantics, and planned language tests |
 | [API specification](docs/API_SPEC.md) | REST request, response, and error contracts |
 | [Roadmap](TASKS.md) | Implementation gates and pending verification |
+| [Team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) | Contributor tasks, file ownership, and approved frontend integration contracts |
 | [Shared contributor instructions](AGENTS.md) | Development, testing, and pull request workflow |
