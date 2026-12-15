@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo++ Architecture</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f7f7fb;
+      --surface: #fff;
+      --ink: #222139;
+      --muted: #535168;
+      --line: #dcdaea;
+      --indigo: #4d3694;
+      --indigo-soft: #efebfa;
+      --green: #215e4d;
+      --green-soft: #e9f5f0;
+      --serif: Georgia, Cambria, serif;
+      --mono: ui-monospace, Consolas, monospace;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 1rem; }
+    body { margin: 0; background: var(--page); color: var(--ink); }
+    a { color: var(--indigo); text-underline-offset: .22em; }
+    :focus-visible { outline: 2px solid var(--indigo); outline-offset: 4px; }
+    b, strong { font-weight: 670; }
+    code {
+      font: .88em var(--mono);
+      background: var(--indigo-soft);
+      border-radius: .25rem;
+      padding: .12em .35em;
+      overflow-wrap: anywhere;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { font-family: var(--serif); font-weight: 500; line-height: 1.1; }
+    h1 { font-size: clamp(2.7rem, 7vw, 5rem); letter-spacing: -.05em; }
+    h2 { font-size: clamp(1.8rem, 4.2vw, 2.75rem); letter-spacing: -.032em; }
+    h3 { font-size: 1rem; line-height: 1.35; }
+    .wrap { width: min(71rem, calc(100% - 3rem)); margin-inline: auto; }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .85rem 2rem;
+      flex-wrap: wrap;
+      padding-block: .95rem;
+    }
+    .wordmark { font-size: 1.15rem; letter-spacing: -.055em; font-weight: 800; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.45rem; margin: 0; padding: 0; list-style: none; }
+    nav a { color: var(--muted); font-size: .875rem; }
+    .hero {
+      color: #fff;
+      background: linear-gradient(115deg, #24203e, #3a286b);
+      padding: clamp(2.3rem, 6vw, 4.9rem) 0;
+    }
+    .hero p { margin-top: .8rem; color: #e3dcf7; max-width: 43rem; }
+    .hero .status { margin: 0 0 .7rem; font-size: .82rem; font-weight: 650; }
+    main { padding-block: 2.3rem 3.4rem; }
+    main section + section { margin-top: 2.8rem; }
+    .intro { margin: .5rem 0 1rem; color: var(--muted); }
+    .surface { border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
+    figure { margin: 0; }
+    .diagram { overflow-x: auto; padding: .8rem; }
+    .diagram svg { display: block; width: 100%; min-width: 46rem; height: auto; }
+    .diagram .band { fill: var(--indigo-soft); stroke: var(--line); }
+    .diagram .node { fill: #fff; stroke: var(--line); }
+    .diagram .tier { font-size: 15px; font-weight: 750; fill: var(--indigo); }
+    .diagram .label { font-size: 17px; font-weight: 700; fill: var(--ink); }
+    .diagram .small { font-size: 13px; fill: var(--muted); }
+    .diagram .arrow { stroke: var(--indigo); stroke-width: 1.6; fill: none; marker-end: url(#system-arrow); }
+    .diagram .lookup { stroke-dasharray: 4 3; }
+    .diagram-hint { display: none; padding: .65rem 1rem 0; color: var(--muted); font-size: .8rem; }
+    figcaption { padding: 0 1rem 1rem; color: var(--muted); font-size: .875rem; }
+    .paths, .branches, .storage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+    .paths { margin-top: .85rem; }
+    .card { padding: 1.1rem 1.2rem; }
+    .card > p { margin-top: .4rem; color: var(--muted); }
+    .path { font-size: .92rem; }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .85rem;
+      margin: 0 0 .9rem;
+      padding: 0;
+      list-style: none;
+    }
+    .pipeline li { position: relative; padding-top: .9rem; border-top: 3px solid #9983d0; }
+    .pipeline li + li::before {
+      content: "→";
+      position: absolute;
+      left: -.75rem;
+      top: 1rem;
+      color: var(--indigo);
+      background: var(--page);
+      line-height: 1;
+    }
+    .pipeline p { font-size: .87rem; }
+    .analyze { background: var(--green-soft); border-color: #c7e1d6; }
+    .analyze h3 { color: var(--green); }
+    .execute { background: var(--indigo-soft); border-color: #ddd2f3; }
+    .execute h3 { color: var(--indigo); }
+    .storage dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .7rem; margin: .75rem 0 0; }
+    .storage dt, .storage dd { margin: 0; font-size: .86rem; }
+    .storage dd { color: var(--muted); }
+    .storage ol { padding-left: 1.2rem; margin: .7rem 0 0; color: var(--muted); font-size: .92rem; }
+    .storage li + li { margin-top: .45rem; }
+    footer { border-top: 1px solid var(--line); padding: 1.1rem 0 1.65rem; color: var(--muted); font-size: .85rem; }
+    footer p + p { margin-top: .15rem; }
+
+    @media (max-width: 48rem) {
+      .diagram-hint { display: block; }
+      .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pipeline li + li::before { content: none; }
+    }
+    @media (max-width: 35rem) {
+      .wrap { width: calc(100% - 1.5rem); }
+      .paths, .branches, .storage, .pipeline { grid-template-columns: 1fr; }
+      .card { padding: .9rem; }
+    }
+    @media print {
+      :root { --page: #fff; }
+      .wrap { width: 100%; }
+      .hero { color: var(--ink); background: #fff; padding-block: .5rem; }
+      .hero p { color: var(--muted); }
+      nav { display: none; }
+      .diagram-hint { display: none; }
+      .diagram svg { min-width: 0; }
+      .surface { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap nav">
+    <span class="wordmark">Todo++</span>
+    <nav aria-label="Architecture">
+      <ul>
+        <li><a href="#system">System</a></li>
+        <li><a href="#pipeline">TaskLang pipeline</a></li>
+        <li><a href="#storage">Storage and IDs</a></li>
+      </ul>
+    </nav>
+  </div>
+  <header class="hero">
+    <div class="wrap">
+      <p class="status">Approved design · implementation pending</p>
+      <h1>System architecture</h1>
+      <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="system" aria-labelledby="system-title">
+      <h2 id="system-title">Three tiers, one Task Service</h2>
+      <p class="intro">GUI and TaskLang requests share the service and repository inside the Express modular monolith.</p>
+      <figure class="surface">
+        <p class="diagram-hint">Scroll across the diagram to see all three tiers.</p>
+        <div class="diagram" tabindex="0" role="region" aria-label="Scrollable three-tier diagram">
+          <svg viewBox="0 0 1032 284" role="img" aria-labelledby="tier-title tier-desc">
+            <title id="tier-title">Todo++ system tiers</title>
+            <desc id="tier-desc">The React browser sends REST JSON to Express routes and controllers. GUI requests call Task Service directly. DSL requests go through the TaskLang pipeline and the interpreter for Execute. Task Service calls the Task Repository, which uses Mongoose to access MongoDB.</desc>
+            <defs>
+              <marker id="system-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#4d3694"/>
+              </marker>
+            </defs>
+
+            <rect class="band" x="12" y="10" width="227" height="260" rx="14"/>
+            <rect class="band" x="268" y="10" width="502" height="260" rx="14"/>
+            <rect class="band" x="799" y="10" width="220" height="260" rx="14"/>
+            <text class="tier" x="30" y="40">Presentation</text>
+            <text class="tier" x="286" y="40">Application</text>
+            <text class="tier" x="817" y="40">Persistence</text>
+
+            <rect class="node" x="30" y="73" width="192" height="120" rx="9"/>
+            <text class="label" x="46" y="105">React browser</text>
+            <text class="small" x="46" y="132">Task GUI and DSL console</text>
+            <text class="small" x="46" y="157">Axios · REST/JSON</text>
+
+            <rect class="node" x="286" y="56" width="466" height="50" rx="9"/>
+            <text class="label" x="301" y="86">Express routes and controllers</text>
+            <text class="small" x="640" y="86">Node.js 24</text>
+            <path class="arrow" d="M 222 93 H 285"/>
+
+            <rect class="node" x="286" y="124" width="249" height="55" rx="9"/>
+            <text class="label" x="301" y="147">TaskLang pipeline</text>
+            <text class="small" x="301" y="167">Analyze and Execute</text>
+            <path class="arrow" d="M 403 106 V 123"/>
+
+            <rect class="node" x="286" y="196" width="249" height="55" rx="9"/>
+            <text class="label" x="301" y="220">Interpreter</text>
+            <text class="small" x="301" y="240">Execute after validation</text>
+            <path class="arrow" d="M 403 179 V 195"/>
+
+            <rect class="node" x="574" y="124" width="178" height="55" rx="9"/>
+            <text class="label" x="589" y="147">Task Service</text>
+            <text class="small" x="589" y="167">Shared business rules</text>
+            <path class="arrow" d="M 674 106 V 123"/>
+            <text class="small" x="687" y="119">GUI</text>
+            <path class="arrow lookup" d="M 535 140 H 573"/>
+            <path class="arrow" d="M 535 224 H 554 V 158 H 573"/>
+
+            <rect class="node" x="574" y="196" width="178" height="55" rx="9"/>
+            <text class="label" x="589" y="220">Task Repository</text>
+            <text class="small" x="589" y="240">Queries and writes</text>
+            <path class="arrow" d="M 674 179 V 195"/>
+
+            <rect class="node" x="817" y="124" width="185" height="127" rx="9"/>
+            <text class="label" x="832" y="150">Mongoose</text>
+            <text class="small" x="832" y="170">Models and validation</text>
+            <path class="arrow" d="M 909 178 V 197"/>
+            <text class="label" x="832" y="219">MongoDB</text>
+            <text class="small" x="832" y="239">tasks · counters</text>
+            <path class="arrow" d="M 752 221 H 785 V 150 H 816"/>
+          </svg>
+        </div>
+        <figcaption>The dashed arrow shows the optional task-existence read during analysis. The interpretation step is available to Execute only.</figcaption>
+      </figure>
+      <div class="paths">
+        <article class="card surface">
+          <h3>GUI request path</h3>
+          <p class="path">Controller validates the REST request → Task Service applies the task rules → repository reads or writes through Mongoose.</p>
+        </article>
+        <article class="card surface">
+          <h3>DSL request path</h3>
+          <p class="path">Controller accepts raw command text → pipeline builds and checks artifacts → a validated Execute command reaches Task Service through the interpreter.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pipeline" aria-labelledby="pipeline-title">
+      <h2 id="pipeline-title">Analyze and Execute</h2>
+      <p class="intro">Both actions run the same four stages. A failed stage preserves available artifacts and skips later stages.</p>
+      <ol class="pipeline" aria-label="Analysis stages">
+        <li class="card surface">
+          <h3>Lexer</h3>
+          <p>Fill tokens through EOF and collect lexical diagnostics.</p>
+        </li>
+        <li class="card surface">
+          <h3>Parser</h3>
+          <p>Parse the complete command and collect syntax diagnostics.</p>
+        </li>
+        <li class="card surface">
+          <h3>AST visitor</h3>
+          <p>Build the raw AST and preserve modifier order, duplicates, and deadline expressions.</p>
+        </li>
+        <li class="card surface">
+          <h3>Semantic analyzer</h3>
+          <p>Check rules, read task existence if needed, and resolve and validate <code>dueDate</code> from the request’s single clock sample.</p>
+        </li>
+      </ol>
+      <div class="branches">
+        <article class="card surface analyze">
+          <h3>Analyze · read-only</h3>
+          <p>Return analysis artifacts to the console and leave tasks and counters untouched.</p>
+        </article>
+        <article class="card surface execute">
+          <h3>Execute · interpret after validation</h3>
+          <p>Run the stages again from raw input and current data. <code>CodeRunner</code> forwards the validated <code>dueDate</code> to Task Service without recalculating it. Check update and delete results for targets lost during execution.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="storage" aria-labelledby="storage-title">
+      <h2 id="storage-title">Storage and numeric IDs</h2>
+      <p class="intro">MongoDB holds the task list and its ID sequence in <code>todopp</code>. Development can use local MongoDB or Atlas via <code>MONGODB_URI</code>. CI uses a dedicated MongoDB service.</p>
+      <div class="storage">
+        <article class="card surface">
+          <h3>Tasks collection</h3>
+          <p>The API exposes eight fields. MongoDB also keeps an internal <code>_id</code>.</p>
+          <dl>
+            <dt><code>id</code></dt><dd>Unique positive safe integer</dd>
+            <dt><code>title</code></dt><dd>1–200 Unicode code points after trimming, validated by the shared rule and Mongoose</dd>
+            <dt><code>status</code></dt><dd>Pending or completed</dd>
+            <dt><code>priority</code></dt><dd>Low, medium, or high</dd>
+            <dt><code>dueDate</code></dt><dd>Calendar date string or null</dd>
+            <dt><code>tags</code></dt><dd>Normalized string array</dd>
+            <dt><code>createdAt</code></dt><dd>MongoDB Date</dd>
+            <dt><code>updatedAt</code></dt><dd>MongoDB Date</dd>
+          </dl>
+        </article>
+        <article class="card surface">
+          <h3>Counter and allocation</h3>
+          <p>The counters collection keeps one <code>taskId</code> sequence.</p>
+          <ol>
+            <li>Before serving requests, verify the unique task ID index. Seed a counter on a new database. Reject a sequence below the maximum existing task ID and preserve the stored data for review.</li>
+            <li>After create validation, atomically increment the sequence with a safe-integer ceiling.</li>
+            <li>Use the returned value as the task ID and insert the task. A failed insert may leave a gap.</li>
+          </ol>
+          <p>Analyze and invalid requests allocate no IDs. Deleted IDs stay retired.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Derived from <a href="ARCHITECTURE.md">the canonical architecture</a> · foundation baseline 2026-12-15.</p>
+      <p><a href="DSL_SPEC.md">TaskLang specification</a> · <a href="API_SPEC.md">REST contract</a> · <a href="../README.md">Project documentation</a></p>
+    </div>
+  </footer>
+</body>
+</html>
