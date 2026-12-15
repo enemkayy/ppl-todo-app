@@ -1,8 +1,8 @@
 # Todo++ architecture
 
-Foundation baseline · 2026-12-15
+Foundation and initialization baseline · 2026-12-15
 
-This is the canonical technical architecture. It records approved design. Implementation, dependency installation, runtime compatibility, and application tests are pending. The [offline architecture view](ARCHITECTURE.html) is a companion derived from this document.
+This is the canonical technical architecture. It records the approved design and initialized repository. The React shell, liveness endpoint, and ANTLR artifacts are available. The remaining application behavior is pending. The [offline architecture view](ARCHITECTURE.html) is a companion derived from this document.
 
 ## Three tiers
 
@@ -32,6 +32,8 @@ The normal task path is **React → Express routes → controllers → Task Serv
 
 ### Frontend state
 
+`App.jsx` owns the header, footer, and main layout. `DashboardPage.jsx` composes the overview, TaskLang console, and task list. When the interactions are implemented, the page will coordinate the task and DSL hooks so those regions share the task collection and active view.
+
 Keep a full task collection for overview counts and one state model for filtered or selected-task views. Keep console input, pipeline output, pending requests, and modal state in React Hooks. Use the [UI design](../DESIGN.md) for view transitions, stale-response handling, and refresh feedback.
 
 ## Storage and concurrency
@@ -44,21 +46,31 @@ Keep a full task collection for overview counts and one state model for filtered
 
 **Allocation.** After a create request passes validation, allocate the ID with one atomic `$inc` on the existing counter and return the incremented sequence. Match `_id: "taskId"` and `0 <= sequence < Number.MAX_SAFE_INTEGER` in the update predicate, with upsert disabled. Treat exhaustion or a missing counter as a system failure. Use the counter for every creation, including after deletions. A failed insert after allocation can leave a gap. An invalid request allocates nothing. Verify the index, startup behavior, concurrency, and exhaustion with a dedicated test database.
 
-## Planned repository layout
+## Initialized repository layout
 
-- `frontend/` holds its manifest, lockfile, Vite configuration, environment example, public assets, and `src/` for the shared API client, components, hooks, styles, `App.jsx`, and `main.jsx`.
-- `backend/` holds its manifest, lockfile, environment example, scripts, and DSL, service, and integration tests. In `src/`, separate `app.js`, which assembles the Express app for tests, from `server.js`, which connects storage and starts the server. Use modules for config, routes, controllers, middleware, services, repositories, models, and `dsl/`.
-- `backend/src/dsl/grammar/TaskDSL.g4` is the planned grammar file. `backend/src/dsl/generated/` holds `TaskDSLLexer.js`, `TaskDSLParser.js`, `TaskDSLVisitor.js`, and generated `.tokens` and `.interp` metadata. The authored DSL modules are `ASTUtils.js`, `ASTGeneration.js`, `SemanticAnalyzer.js`, `CodeRunner.js`, `ErrorListener.js`, and `pipeline.js`.
-- `.github/` will hold CI and the pull request template. Use `docs/plans/` for task-specific plans when needed. Create directories as their work begins.
-
-## Planned environment and verification
-
-| Component | Proposed local setting |
+| Directory | Responsibility and status |
 | --- | --- |
-| Backend | `PORT=3000`, `APP_TIMEZONE=Asia/Ho_Chi_Minh`, `FRONTEND_ORIGIN=http://localhost:5173`. Set `MONGODB_URI` to `mongodb://localhost:27017/todopp` for local MongoDB or to the private Atlas connection string for the `todopp` development database. |
-| Frontend | `VITE_API_URL=/api`, with the Vite dev proxy forwarding API requests to `http://localhost:3000`. Keep browser-exposed variables public and MongoDB credentials server-side. |
+| `frontend/src/App.jsx`, `frontend/src/pages/` | Application layout and page-level composition. `DashboardPage.jsx` renders the overview heading, console placeholder, and task-list placeholder inside the main layout. |
+| `frontend/src/api/` | One Axios client and task and DSL transport adapters for the approved wire contracts. The shell does not call the pending endpoints. |
+| `frontend/src/components/`, `frontend/src/hooks/`, `frontend/src/utils/` | Presentational regions, request and view state, and display helpers. |
+| `backend/src/config/`, `backend/src/app.js`, `backend/src/server.js` | Read local settings, assemble Express separately from startup, and bind the local HTTP listener. Storage startup is pending. |
+| `backend/src/routes/`, `backend/src/controllers/`, `backend/src/middleware/` | Route registration, transport validation, response mapping, and safe error envelopes. Only the liveness route is mounted. |
+| `backend/src/services/`, `backend/src/validators/`, `backend/src/utils/` | Shared task rules, field validation, calendar helpers, and backend errors. The Task Service factory defines the seven operations and their proposed repository dependencies. Its operations reject until implemented. |
+| `backend/src/repositories/`, `backend/src/models/` | Task and counter access and Mongoose schemas, with explicit connection or model dependencies. Pending factories fail before creating models or performing writes. |
+| `backend/src/dsl/` | Approved grammar under `grammar/`, ANTLR output under `generated/`, and the pending AST, semantic, interpreter, listener, and pipeline interfaces. |
+| `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke and HTTP tests, and module-owned TODOs and fixture guidance. |
+| `.github/`, `docs/` | CI and PR workflow, specifications, plans, verification records, and the approved UI reference. |
 
-- Before implementing the DSL pipeline, generate the approved draft with the lab ANTLR `4.9.2` JAR and `-Dlanguage=JavaScript -visitor -no-listener`. Verify the generated imports, parsing through EOF, visitor, and diagnostics in plain Node 24 ES Modules using the exact `antlr4@4.9.2` runtime. Keep the generator path configurable across platforms. Java and the JAR are needed for regeneration only. Report incompatible behavior for human review before changing approved technology.
-- Use `node:test` for lexer/parser, AST, semantics, interpreter dispatch, service, and API checks. Connect automated database tests only to a dedicated test database separate from development, shared demo, and production databases. Check both collections for no-write cases. Use a frozen clock for date cases. The [roadmap](../TASKS.md) gives the acceptance gates.
-- Plan an Ubuntu GitHub Actions run with frontend `npm ci`, lint and build, and backend `npm ci` and tests with a dedicated MongoDB service. Keep Atlas credentials out of local unit tests and CI. Verify generated-file drift in a regeneration check if feasible. Exact dependency versions beyond the ANTLR pin and final scripts will be confirmed during initialization.
-- If the course requires live hosting, use Vercel for the frontend, Render for the backend, and Atlas for storage. Set the public API base URL including `/api` and configure the backend CORS origin to the frontend URL. Keep the Atlas URI in the backend host configuration. Public demo data is shared and mutable. Hosting, accounts, credentials, and CI configuration are pending.
+Pending controllers and pipeline entry points take explicit dependencies. The proposed Analyze context supplies a read-only task lookup, a clock, and the application timezone. Execute takes the shared Task Service with a clock and timezone. These internal signatures guide development. The REST envelopes and TaskLang semantics remain governed by [API_SPEC.md](API_SPEC.md) and [DSL_SPEC.md](DSL_SPEC.md). See the [initialization verification report](verification/project-initialization.md) for the full layout and test inventory.
+
+## Environment and verification
+
+| Component | Local setting |
+| --- | --- |
+| Backend | `PORT=3000`, `APP_TIMEZONE=Asia/Ho_Chi_Minh`, `FRONTEND_ORIGIN=http://localhost:5173`. The server binds to localhost. Persistence will use `MONGODB_URI=mongodb://localhost:27017/todopp` or a private Atlas URI. |
+| Frontend | `VITE_API_URL=/api`. The Vite development server forwards `/api` to `http://localhost:3000`. Keep credentials in the server environment. |
+
+- Run the backend checks with `node:test` through `npm test`. [Gate 1](verification/gate-1-antlr.md) recorded compatibility with the exact tool and runtime pins. Java and `ANTLR_JAR` are needed for regeneration. The generation script uses a relative grammar input and LF output, verified on Windows and Ubuntu.
+- The GitHub Actions workflow targets Linux with Node.js 24. It configures frontend lint and build, backend tests, and an ANTLR drift check using a checksummed JAR from the ANTLR project. Hosted CI execution is pending.
+- Activate the database integration job when the persistence tests can run. Use a pinned MongoDB service image with port `27017` published to the runner and a readiness check such as `mongosh --eval 'db.adminCommand({ ping: 1 })'`. Scope `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` to that job. Tests will use independent data and check both tasks and counters for no-write cases. Development, shared demo and production databases stay outside the CI configuration.
+- If the course requires live hosting, use Vercel for the frontend, Render for the backend, and Atlas for storage. Set the public API base URL including `/api` and configure the backend CORS origin to the frontend URL. Store the Atlas URI in the backend host configuration. Public demo data is shared and mutable. Hosting, accounts, and credentials are pending.

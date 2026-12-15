@@ -141,12 +141,13 @@
         <li><a href="#system">System</a></li>
         <li><a href="#pipeline">TaskLang pipeline</a></li>
         <li><a href="#storage">Storage and IDs</a></li>
+        <li><a href="#layout">Repository layout</a></li>
       </ul>
     </nav>
   </div>
   <header class="hero">
     <div class="wrap">
-      <p class="status">Approved design · implementation pending</p>
+      <p class="status">Approved design · infrastructure initialized</p>
       <h1>System architecture</h1>
       <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
     </div>
@@ -266,7 +267,7 @@
 
     <section id="storage" aria-labelledby="storage-title">
       <h2 id="storage-title">Storage and numeric IDs</h2>
-      <p class="intro">MongoDB holds the task list and its ID sequence in <code>todopp</code>. Development can use local MongoDB or Atlas via <code>MONGODB_URI</code>. CI uses a dedicated MongoDB service.</p>
+      <p class="intro">MongoDB holds the task list and its ID sequence in <code>todopp</code>. Development can use local MongoDB or Atlas via <code>MONGODB_URI</code>. A dedicated MongoDB service is planned for integration CI.</p>
       <div class="storage">
         <article class="card surface">
           <h3>Tasks collection</h3>
@@ -294,11 +295,27 @@
         </article>
       </div>
     </section>
+
+    <section id="layout" aria-labelledby="layout-title">
+      <h2 id="layout-title">Initialized repository</h2>
+      <p class="intro">The frontend runs a React shell. The backend serves process liveness and keeps task, DSL, and persistence modules outside the active request path.</p>
+      <div class="paths">
+        <article class="card surface">
+          <h3>Frontend and backend</h3>
+          <p><code>App.jsx</code> owns the header, footer, and main layout. <code>src/pages/DashboardPage.jsx</code> composes the overview, console, and task list and will coordinate their shared task and DSL state.</p>
+          <p><code>backend/</code> holds Express startup, the service and storage scaffolds, and the TaskLang grammar and generated JavaScript.</p>
+        </article>
+        <article class="card surface">
+          <h3>Verification</h3>
+          <p><code>backend/tests/</code> runs ANTLR and liveness checks and records pending application cases. <code>.github/</code> configures lint, build, backend tests, and grammar regeneration. Hosted CI and database tests are pending.</p>
+        </article>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <p>Derived from <a href="ARCHITECTURE.md">the canonical architecture</a> · foundation baseline 2026-12-15.</p>
+      <p>Derived from <a href="ARCHITECTURE.md">the canonical architecture</a> · foundation and initialization baseline 2026-12-15.</p>
       <p><a href="DSL_SPEC.md">TaskLang specification</a> · <a href="API_SPEC.md">REST contract</a> · <a href="../README.md">Project documentation</a></p>
     </div>
   </footer>

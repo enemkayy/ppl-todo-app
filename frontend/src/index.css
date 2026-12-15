@@ -1,0 +1,13 @@
+/* Baseline typography and colors for the initialization shell. */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f8f7f3;
+  --color-ink: #252337;
+  --color-accent: #5144a5;
+}
+
+body {
+  @apply min-h-screen bg-paper font-sans text-ink antialiased;
+}
