@@ -7,7 +7,7 @@ These instructions apply to all contributors and coding agents. Planning, implem
 1. Plan the change against the owning specifications. Obtain owner approval for material changes to approved requirements, interfaces, language design, or technology.
 2. Implement and test on the appropriate non-main branch, using a separate working tree for concurrent changes. Preserve other contributors’ work.
 3. With authorization to publish, commit and push the branch and open a pull request. Include scope, relevant spec links, test evidence, and pending checks. Use GitHub as the shared record and keep direct pushes to main out of the workflow.
-4. Obtain an independent review from outside the implementation session. Address review and CI findings, then obtain human approval before an authorized human merge. Agents may report review findings. Human reviewers own PR approval and merge.
+4. Obtain an independent review from outside the implementation session. Address review and CI findings, then obtain human approval before an authorized human merge. Agents may report review findings. Human reviewers own PR approval. The repository owner or team leader makes the final merge decision. The team prefers the standard GitHub merge commit.
 
 ## Coding and verification
 
@@ -15,6 +15,13 @@ These instructions apply to all contributors and coding agents. Planning, implem
 - Commit lockfiles and environment examples with implementation. Keep real `.env` files, credentials, `node_modules`, and the lab JAR out of Git. Keep credentials out of client-side configuration and response bodies.
 - Commit the grammar, generated JavaScript, and metadata together. Regenerate the artifacts in the same PR as a grammar change using the pinned tool. Edit the grammar or authored modules when changing behavior.
 - Run affected checks before requesting review, including backend `node:test` and frontend lint and build when applicable. Use an isolated test database and verify no-write cases with task and counter state. Report commands actually run and mark skipped or unimplemented checks as pending.
+
+## Coding and commenting standards
+
+- Write shared comments and documentation in English. Begin each authored source module with its purpose and cite the owning specification where useful.
+- Use JSDoc for important exported functions, classes, hooks, and service interfaces. Describe parameters, return values, side effects, and important exceptions.
+- Explain the intent behind non-obvious business rules or technical decisions. Use specific TODOs for unfinished responsibilities and update comments as behavior changes.
+- Keep comments focused. Leave generated ANTLR output, dependency files, and formats without comment support free of authored comments.
 
 ## Specification map
 

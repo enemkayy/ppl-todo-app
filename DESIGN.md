@@ -8,7 +8,7 @@ This specification records the approved UI. Implementation and browser acceptanc
 | --- | --- |
 | Header wordmark | **Todo++** |
 | Hero heading | **Make today productive.** |
-| Browser title | **Todo++ — Command-Driven Task Management** |
+| Browser title | **Todo++ - Command-Driven Task Management** |
 | Visual defaults | Warm off-white background, light surfaces, indigo accent, Inter for UI text, and monospace for TaskLang. |
 
 Use the [approved visual reference](docs/references/ui-reference.png) for hierarchy, spacing, grouping, and the light palette. The reference contains the earlier wordmark and illustrative task data. Preserve the image byte-for-byte and use Todo++ branding, real counts and task metadata, and [canonical TaskLang examples](docs/DSL_SPEC.md) in the UI.

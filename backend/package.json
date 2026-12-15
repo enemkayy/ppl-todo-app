@@ -1,0 +1,21 @@
+{
+  "name": "todopp-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --trace-warnings --test --test-reporter=tap \"tests/**/*.test.js\"",
+    "generate:antlr": "node scripts/generate-antlr.mjs"
+  },
+  "dependencies": {
+    "antlr4": "4.9.2",
+    "cors": "2.8.6",
+    "express": "5.3.0",
+    "mongoose": "9.13.5"
+  }
+}

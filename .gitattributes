@@ -1,0 +1,5 @@
+# Use LF for source and generated artifacts on all platforms.
+* text=auto eol=lf
+/docs/references/ui-reference.png binary -eol
+# Preserve ANTLR-generated whitespace while enforcing LF.
+/backend/src/dsl/generated/* whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
