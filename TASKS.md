@@ -1,6 +1,16 @@
 # Todo++ implementation roadmap
 
-The owner approved the foundation design and contract defaults. Gate 1 passed. All remaining application gates are pending. Use evidence from actual runs to mark a gate complete. Team assignments are pending.
+The owner approved the foundation design and contract defaults. Gate 1 passed. Gates 2–6 and all 52 planned application scenarios remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
+
+## Milestones and owners
+
+| Milestone | Owner | Dependencies and evidence | Status |
+| --- | --- | --- | --- |
+| Core Demo Ready | Khôi | Gates 2–4 and the core frontend. Record a reproducible core-only baseline and verify all eight TaskLang commands, actual analysis artifacts, persistence, basic task display, and a clean local setup. Supplementary PRs follow their own integration dependencies. [Core Demo checklist](docs/plans/TEAM_ASSIGNMENT.md#core-demo-ready) | Pending |
+| GUI task forms | Thái | Approved form interfaces, shared create and edit handlers, and the real API. Verify create, edit, validation, and feedback in the browser independently of the action menu. | Pending |
+| Dashboard and UX | Siêu | Approved overview, toolbar, and guide interfaces, shared task view state, and the real API for integration. Verify date, full-collection counts and progress, filters, and the guide. | Pending |
+| GUI task actions | Cao | Approved action interfaces, shared status and delete handlers, and the real API. Verify complete, reopen, and delete independently of the edit form. Verify the Edit action when the form is available. | Pending |
+| Full MVP Ready | Khôi with Thái, Siêu, and Cao | Core Demo, all supplementary GUI milestones, and the full Gate 5–6 and product acceptance checks. [Full MVP checklist](docs/plans/TEAM_ASSIGNMENT.md#full-mvp-ready) | Pending |
 
 ## Dependency order and acceptance
 
@@ -15,11 +25,16 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. A
 
 ## Initialization infrastructure
 
-The React shell, Express liveness endpoint, ANTLR generator, package lockfiles, source and test scaffolds, CI workflow, and PR template are in place. Local checks ran on Windows and Ubuntu. Hosted CI execution and database integration are pending. See the [initialization verification report](docs/verification/project-initialization.md) for commands, outcomes, and the TODO inventory.
+- Project Foundation merged into `main` as `93de005`. [PR #1](https://github.com/enemkayy/ppl-todo-app/pull/1)
+- Project Initialization merged into `main` as `62bdc4d`. The React shell, Express liveness endpoint, ANTLR generator, package lockfiles, source and test scaffolds, CI workflow, and PR template are in place. [PR #2](https://github.com/enemkayy/ppl-todo-app/pull/2)
+- GitHub Actions reported success for **Frontend lint and build**, **Backend tests**, and **ANTLR generation consistency** on the initialization PR head `02b5e4d` and the push to `main` at `62bdc4d`. [PR #2 CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49572053726) · [Post-merge CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49573648639)
+- Local checks ran on Windows and Ubuntu. Database integration, the dedicated MongoDB CI job, and application acceptance remain pending. The initialization report is the historical record from before the hosted runs. [Initialization verification report](docs/verification/project-initialization.md)
+
+Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall acceptance for Gate 5. At Gate 5, Thái owns create and edit forms, Siêu owns the overview, filters, and guide, and Cao owns task action controls. Each contributor owns integration and testing for their feature. The [canonical task inventory](docs/plans/TEAM_ASSIGNMENT.md#task-inventory) maps individual tasks to owners.
 
 ## Review and follow-up
 
 - Record a verification command or scenario, outcome, and supporting PR or run when completing each gate. Keep dependency versions, runnable setup steps, CI settings, and branch protection marked pending until verified.
-- Confirm course rules on AI assistance and attribution with the instructor before submission. Create team assignments in the next phase.
+- Confirm course rules on AI assistance, attribution, and contribution reporting with the instructor before submission.
 - Consider deployment only if required for the course demo. Hosting accounts, service configuration, and credentials are outside the local-demo gate.
 - Check that the shared instructions load in the team’s agent environments, using an explicit instruction to read `AGENTS.md` where needed.

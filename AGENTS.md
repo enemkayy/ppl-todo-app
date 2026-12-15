@@ -9,6 +9,14 @@ These instructions apply to all contributors and coding agents. Planning, implem
 3. With authorization to publish, commit and push the branch and open a pull request. Include scope, relevant spec links, test evidence, and pending checks. Use GitHub as the shared record and keep direct pushes to main out of the workflow.
 4. Obtain an independent review from outside the implementation session. Address review and CI findings, then obtain human approval before an authorized human merge. Agents may report review findings. Human reviewers own PR approval. The repository owner or team leader makes the final merge decision. The team prefers the standard GitHub merge commit.
 
+## File Ownership and Collaboration
+
+- Before implementation, read the [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) and identify the assigned contributor, task IDs, and feature scope. These rules apply to contributors and AI coding agents.
+- Primary ownership defines responsibility. Other contributors may make limited cross-module edits for routine integration without prior team leader approval. Keep these edits focused, preserve existing functionality and core business rules, and avoid unrelated features.
+- Coordinate with Khôi and obtain prior approval for material changes to shared contracts or protected logic and for changes to architecture, dependencies, or infrastructure.
+- Integrate and test your own assigned functionality when its dependencies are available. Inspect the complete changed-file inventory before committing or publishing, and explain shared-file changes in the pull request.
+- Respect Khôi's review and final merge authority and follow the independent review and human approval requirements above.
+
 ## Coding and verification
 
 - Use the approved stack, readable JavaScript ES Modules, and focused changes. Keep task business logic in the shared service and use the owning language and API specs for validation and error handling.
