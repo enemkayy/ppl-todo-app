@@ -1,10 +1,15 @@
-/** Pending component. Show the semantic result and validation diagnostics. See docs/API_SPEC.md. */
+/** Display semantic validity and ordered rule errors (docs/API_SPEC.md). */
 
-/**
- * The viewer will receive stage status and any semantic result.
- * @returns {import('react').ReactElement} Initialization placeholder.
- */
-export default function SemanticViewer() {
-  // TODO(Gate 5): Display semantic error codes and distinguish a skipped or interrupted stage.
-  return <p>Semantic results are pending.</p>;
+/** Render the semantic result when the stage produced one. */
+export default function SemanticViewer({ semantic }) {
+  if (semantic === null) return <p className="artifact-unavailable">Semantic result unavailable.</p>;
+  if (semantic.valid) return <p className="semantic-valid">Semantic validation passed.</p>;
+
+  return (
+    <ol className="diagnostics semantic-errors">
+      {semantic.errors.map(({ code, message }, index) => (
+        <li key={index}><code>{code}</code> {message}</li>
+      ))}
+    </ol>
+  );
 }

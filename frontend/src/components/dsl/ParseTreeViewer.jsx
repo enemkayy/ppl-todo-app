@@ -1,10 +1,12 @@
-/** Pending component. Show the serialized syntax tree. See DESIGN.md#console-and-analysis, docs/API_SPEC.md. */
+/** Display the serialized parse tree and label syntax recovery (docs/API_SPEC.md). */
 
-/**
- * The viewer will receive tree text and syntax status.
- * @returns {import('react').ReactElement} Initialization placeholder.
- */
-export default function ParseTreeViewer() {
-  // TODO(Gate 5): Label a recovered syntax tree as a failed-stage artifact.
-  return <p>Parse-tree display is pending.</p>;
+/** Render a tree as text and identify it as recovered when syntax failed. */
+export default function ParseTreeViewer({ tree, failed }) {
+  if (tree === null) return <p className="artifact-unavailable">Parse tree unavailable.</p>;
+  return (
+    <>
+      {failed && <p className="artifact-unavailable">Recovered parse tree from the failed syntax stage.</p>}
+      <pre className="analysis-code">{tree}</pre>
+    </>
+  );
 }

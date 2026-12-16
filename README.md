@@ -2,11 +2,11 @@
 
 **Beyond the ordinary to-do list.**
 
-**Todo++: A DSL-Driven Task Management Web Application** is a Principles of Programming Languages (PPL) final project in the `ppl-todo-app` repository. The app is designed to combine a graphical task list with TaskLang 1.0, an interpreted command language. Its console will expose tokens, parse trees, ASTs, and semantic validation.
+**Todo++: A DSL-Driven Task Management Web Application** is a Principles of Programming Languages (PPL) final project in the `ppl-todo-app` repository. Its interactive console runs TaskLang 1.0 on the server and displays tokens, the parse tree, the raw AST, and semantic results alongside the persistent task list.
 
 ## Project status
 
-The TaskLang engine passed all 43 language scenarios A01–D14. The Task REST and TaskLang endpoints share one MongoDB-backed Task Service. Local Gate 4 verification passed application scenarios E01–E09, including an actual server restart. The frontend is a React shell. Browser acceptance, Core Demo and Full MVP verification remain pending. [Roadmap and verification](TASKS.md)
+Gates 1–4 passed locally, including all 43 TaskLang language scenarios and application scenarios E01–E09. CORE-11 through CORE-14 deliver the real task list, pagination and Completed disclosure, Analyze and Execute, and shared task and console state. Frontend lint, build, and a Chrome walkthrough against isolated MongoDB passed. The default backend regression passed 147 tests with 41 MongoDB cases skipped. All 188 passed against the dedicated test URI. CORE-15 independent Core Demo verification, supplementary GUI integration, and Gates 5–6 remain pending. [Core frontend evidence](TASKS.md#core-frontend)
 
 ## Prerequisites
 
@@ -31,6 +31,8 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. The backend verifies the unique task ID index and counter before opening the localhost listener. After startup, both `http://localhost:3000/api/health` and the Vite proxy at `http://localhost:5173/api/health` should return `{"ok":true,"data":{"status":"ok"}}`. Health reports process liveness. Run `npm start` from `backend/` to start the server without watch mode. Stop the servers with Ctrl+C.
+
+In the TaskLang console, try `list`, then run `add "Study PPL" @high in 3d #school` with **Analyze** to open the stage details. **Execute** runs the command and refreshes the list after a successful write. Use `show` with the numeric task ID, or try `filter pending @high`. **Return to All** clears a filter or selected view. A list refresh failure offers a read-only retry. [TaskLang commands](docs/DSL_SPEC.md#commands)
 
 ## Environment
 
@@ -86,12 +88,12 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 
 | Directory | Responsibility |
 | --- | --- |
-| `frontend/` | Vite, React, Tailwind CSS, the application layout in `src/App.jsx`, the page in `src/pages/DashboardPage.jsx`, and shared Axios adapters and hook scaffolds |
+| `frontend/` | Vite, React, Tailwind CSS, the dashboard, core task and TaskLang components, shared Axios adapters, and task and console hooks |
 | `backend/` | Express startup and routes, shared Task Service and storage, TaskLang grammar and artifacts, and tests |
 | `.github/` | CI workflow and pull request template |
 | `docs/` | Specifications, UI reference, plans, and verification records |
 
-`DashboardPage` composes the overview, TaskLang console, and task list. It will coordinate shared task and DSL state as those interactions are implemented. [Frontend state architecture](docs/ARCHITECTURE.md#frontend-state)
+`DashboardPage` composes the overview heading, TaskLang console, and task list. It connects `useTasks` and `useDSL` and passes the approved date, counts, and loading props to the overview. The form, toolbar, full guide, and row actions have approved integration points for their feature owners. [Frontend state architecture](docs/ARCHITECTURE.md#frontend-state)
 
 | Package | Direct dependencies pinned in the manifests |
 | --- | --- |

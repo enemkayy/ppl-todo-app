@@ -20,7 +20,7 @@ The owner approved the foundation design and contract defaults. Gates 1–4 pass
 | 2. Language engine | Gate 1 | Implement the visitor, semantic validation, normalization, stage reporting, and interpreter dispatch. Use `node:test` with a stubbed Task Service and a frozen clock. Run valid, lexical, syntax, and semantic scenarios A01–D14, plus the boundary checks in the [DSL specification](docs/DSL_SPEC.md#planned-tests). Verify the interpreter uses the resolved `dueDate` and preserves clear and omitted fields. | **Passed** · [Language engine evidence](#tasklang-engine) |
 | 3. Task service and persistence | Gate 1 | Implement shared validation, including the Unicode title rule in Mongoose, the unique index, and guarded counter allocation. In a dedicated test database, verify startup rejects a sequence below the highest task ID without altering data. Check concurrent creates, exhaustion, gaps after failed inserts, and restart persistence. Confirm invalid requests allocate no IDs. | **Passed** · [Persistence evidence](#task-service-and-persistence) |
 | 4. REST and DSL integration | Gates 2 and 3 | Wire the eight routes and run contract and integration tests, including E01–E09. Verify task and counter state, GUI/DSL parity, validation, partial analysis, database failures, and a zero-match write after a successful lookup. | **Passed locally** · [Integration evidence](#rest-and-dsl-integration) |
-| 5. Frontend and UI walkthrough | Gate 4 | Build the [approved UI](DESIGN.md). Verify real console artifacts, stale input handling, task and filter transitions, the shared list and overview, and separate feedback when a save succeeds but refresh fails. Run frontend lint and build. | Pending |
+| 5. Frontend and UI walkthrough | Gate 4 | Build the [approved UI](DESIGN.md). Verify real console artifacts, stale input handling, task and filter transitions, the shared list and overview, and separate feedback when a save succeeds but refresh fails. Run frontend lint and build. | Core frontend implemented. Supplementary integration and Gate 5 acceptance pending. [Core frontend evidence](#core-frontend) |
 | 6. CI and local demo | Gates 4 and 5 | Verify a clean checkout, lockfile installs, test and build commands, and GitHub Actions with a dedicated MongoDB service. Update the README with the verified steps. Run the [MVP acceptance checks](PRODUCT.md#mvp-acceptance) and record results before the demo. | Pending |
 
 ## Initialization infrastructure
@@ -34,7 +34,7 @@ Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall accept
 
 ## Task list usability verification
 
-Khôi owns these additional pending checks. Use the core-only baseline for Core Demo checks through TaskLang and available core controls. Repeat the relevant checks with the integrated GUI, real APIs, and an isolated database for Gate 5 and Full MVP acceptance. Record actual browser, API request, and persistence evidence as applicable. [Task view design](DESIGN.md#task-view-and-feedback)
+Khôi owns these acceptance checks. The core frontend verification below records local implementation evidence. Repeat the checks independently on the recorded core-only baseline for CORE-15, and with the integrated GUI for Gate 5 and Full MVP acceptance. [Core frontend evidence](#core-frontend) · [Task view design](DESIGN.md#task-view-and-feedback)
 
 | Area | Pending checks |
 | --- | --- |
@@ -118,7 +118,7 @@ Local verification used Windows, Node.js 24.14.1, npm 11.11.0 and MongoDB 8.3.1.
 | `npm.cmd --prefix backend test` (`MONGODB_URI` unset) | 146 | 0 | 38 | 0 | 0 |
 | `npm.cmd --prefix backend test` (MongoDB enabled) | 184 | 0 | 0 | 0 | 0 |
 
-`npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run build` and `git diff --check` passed. E04 and E05 used the Task REST API for the GUI path. Actual browser interaction, supplementary GUI integration, Core Demo, Full MVP, Gates 5–6, the dedicated MongoDB CI job and hosted CI for this change remain pending.
+`npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run build` and `git diff --check` passed at this milestone. E04 and E05 used the Task REST API for the GUI path. The core frontend section records later browser evidence. Supplementary GUI integration, Core Demo, Full MVP, Gates 5–6, and the dedicated MongoDB CI job remain pending.
 
 ### Independent review follow-up
 
@@ -132,6 +132,46 @@ The new regression checks include a stalled response body and three child probes
 | `node --test backend/tests/integration/taskApi.test.js backend/tests/integration/dslApi.test.js backend/tests/integration/health.test.js backend/tests/integration/server.test.js` (MongoDB enabled) | 28 | 0 | 0 | 0 | 0 |
 | `npm.cmd --prefix backend test` (`MONGODB_URI` unset) | 147 | 0 | 41 | 0 | 0 |
 | `npm.cmd --prefix backend test` (MongoDB enabled) | 188 | 0 | 0 | 0 | 0 |
+
+The owner merged [PR #8](https://github.com/enemkayy/ppl-todo-app/pull/8) at `908281a60ec861283e17828867303ea7238f7327`. GitHub Actions reported successful Frontend lint and build, Backend tests, and ANTLR generation consistency jobs on the PR head `22dadf16aa8ab7443a1acd788883ad4bf9897187` and on the merge commit. [PR #8 CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49876678181) · [Post-merge CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49877534420)
+
+## Core frontend
+
+Khôi owns CORE-11 through CORE-14. Step 8.5 started on `feat/core-frontend` at `908281a60ec861283e17828867303ea7238f7327`. Local `main` matched `origin/main` and contained the published PR #8 head.
+
+| Task | Implementation |
+| --- | --- |
+| CORE-11 | The core dashboard renders the real task DTOs and a working Return to All control. An All or priority-only view groups tasks into independent pages and starts with Completed collapsed. Selected tasks render directly. |
+| CORE-12 | The console sends raw input to Analyze and Execute, uses each request's server response, and displays safe errors. Input revisions suppress stale feedback while successful mutations still reset and refresh tasks. |
+| CORE-13 | Show Details displays real tokens, the parse tree, raw AST, and semantic result with the reported stage statuses. Recovered trees and unavailable artifacts are labeled. |
+| CORE-14 | Shared hooks coordinate complete criteria, collection counts and date, local pagination, GUI mutation outcomes, and stale-list retry. The seven supplementary contracts retain their approved props and callbacks. |
+
+| Command on Windows, Node.js 24.14.1 and MongoDB 8.3.1 | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npm.cmd --prefix frontend run build` | Passed |
+| `npm.cmd --prefix backend test` with `MONGODB_URI` unset | 147 passed, 41 skipped |
+| `npm.cmd --prefix backend test` with `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` | 188 passed, 0 skipped |
+
+Both backend runs reported zero failures, cancellations, and TODOs. [MongoDB test setup](README.md#mongodb-persistence-tests)
+
+The Chrome 159 check served the Vite production build with the real Express app and an owned random `todopp_test_` namespace. The run passed one browser suite over 58 API requests with zero unhandled browser exceptions. The MongoDB fixture closes its writers and drops only its guarded namespace.
+
+| Coverage | Observed result |
+| --- | --- |
+| Console and viewers | All eight TaskLang commands succeeded through the console. Analyze and invalid commands left task and counter snapshots equal. Raw whitespace and empty input reached the server. The UI showed EOF, ordered diagnostics, a recovered syntax tree, and ordered semantic rule errors. A real MongoDB write rejection preserved all four passed stages and produced the approved counter gap. |
+| Task views | Verified both groups at 0, 1, 10, 11, 20, and 21 matching tasks. Traversed 121 tasks per group in ascending ID order without duplicated or omitted IDs. Verified compact page numbers, ranges, keyboard focus and activation, independent page positions, Completed disclosure, status and priority criteria, and direct selected-task rendering. Full-collection statistics stayed consistent across views. |
+| Writes and reads | Checked mutation resets and failure preservation. Navigation and disclosure produced zero API requests and identical task and counter snapshots. Task REST create, edit, status and delete were exercised through the approved shared hook outcomes using browser inspection bindings. |
+| Controlled failures and races | Injected a semantic lookup failure to verify a failed stage with no semantic result. Controlled response timing and list failures to verify independent mutation success, read-only retry, page clamping, out-of-order response handling, duplicate submission prevention, and input revision suppression after restoring the original command. A delayed real mutation still reset and refreshed the list when its output became stale. |
+| Layout | Inspected desktop and 360px browser captures. Verified visible focus, accessible labels, current-page and expanded state, and no horizontal document overflow in the narrow view. |
+
+CORE-15 remains pending. It calls for independent verification from a clean core-only checkout, including reproducible setup, the formal browser walkthrough, and persistence after reload and backend restart. Thái owns form integration, Siêu owns the overview, toolbar and full guide, and Cao owns the row actions and confirmation. Retest the shared transitions through their finished controls for Gate 5 and Full MVP acceptance. Gate 6 includes clean setup, CI and demo acceptance. [Team acceptance and ownership](docs/plans/TEAM_ASSIGNMENT.md#testing-and-acceptance)
+
+### Independent review follow-up
+
+The initial CORE-11 through CORE-14 review returned a conditional pass. The console now blocks multiline paste before the text input can remove line breaks. It preserves the previous draft and blocks both actions synchronously until an edit. The executable browser check, setup, results, and representative screenshot are in the repository. The independent static and focused logic follow-up returned **PASS** and resolved both findings. The owner authorized committing and pushing the reviewed `feat/core-frontend` branch and opening a pull request into `main`. [Browser verification and reproduction](docs/verification/core-frontend/README.md)
+
+The browser and MongoDB results above are local implementation evidence. The independent follow-up covered the reviewed changes and focused logic. GitHub Actions records the published head's frontend lint and build, default backend tests, and ANTLR generation consistency as separate checks. Dedicated MongoDB CI and Gates 5–6 remain pending.
 
 ## Review and follow-up
 
