@@ -1,21 +1,23 @@
-/** Pending ANTLR diagnostic adapter for the production pipeline. See docs/API_SPEC.md. */
+/** Collect ANTLR diagnostics for the TaskLang pipeline (docs/API_SPEC.md#error-mapping). */
 import antlr4 from 'antlr4';
-import { ImplementationPendingError } from '../utils/errors.js';
+
+/** @typedef {{message: string, line: number, column: number}} Diagnostic */
 
 /** Collect lexer or parser diagnostics per request in listener order. */
 export class ErrorListener extends antlr4.error.ErrorListener {
+  /** @type {Diagnostic[]} */
+  diagnostics = [];
+
   /**
-   * @param {object} recognizer Lexer or parser that reported the error.
-   * @param {object | null} offendingSymbol Parser token when available.
+   * Append the original diagnostic and position in listener order.
+   * @param {object} _recognizer Lexer or parser that reported the error.
+   * @param {object | null} _offendingSymbol Parser token when available.
    * @param {number} line One-based line.
    * @param {number} column Zero-based column.
    * @param {string} message ANTLR diagnostic.
    * @returns {void}
-   * @throws {ImplementationPendingError} Until the diagnostic adapter is implemented.
    */
-  syntaxError(recognizer, offendingSymbol, line, column, message) {
-    // TODO(Gate 2): Append {message, line, column} to an instance-owned list
-    // and use stage-specific listener instances during analysis.
-    throw new ImplementationPendingError('DSL diagnostic collection');
+  syntaxError(_recognizer, _offendingSymbol, line, column, message) {
+    this.diagnostics.push({ message, line, column });
   }
 }

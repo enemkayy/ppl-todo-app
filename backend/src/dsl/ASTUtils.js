@@ -1,22 +1,27 @@
-/** Pending module. Decode TaskLang token values for the raw AST. See docs/DSL_SPEC.md#raw-ast-and-normalization. */
-import { ImplementationPendingError } from '../utils/errors.js';
+/** Decode TaskLang token values for the raw AST (docs/DSL_SPEC.md#raw-ast-and-normalization). */
+
+const maxSafeDigits = String(Number.MAX_SAFE_INTEGER);
 
 /**
+ * Decode the quote and backslash escapes accepted by the lexer.
  * @param {string} text STRING token, including its quotes.
  * @returns {string} Decoded title without trimming.
- * @throws {ImplementationPendingError} Until Gate 2 is implemented.
  */
 export function decodeTitle(text) {
-  // TODO(Gate 2): Decode only the grammar-approved quote and backslash escapes.
-  throw new ImplementationPendingError('decodeTitle');
+  return text.slice(1, -1).replace(/\\(["\\])/g, '$1');
 }
 
 /**
+ * Convert representable decimal literals while preserving unsafe source text.
  * @param {string} text ASCII digits from an integer or duration token.
- * @returns {number | string} Safe integer or original digits if unsafe.
- * @throws {ImplementationPendingError} Until Gate 2 is implemented.
+ * @returns {number | string} Safe integer or the original digits if unsafe.
  */
 export function parseIntegerLiteral(text) {
-  // TODO(Gate 2): Preserve unsafe decimal source text before converting to a JavaScript number.
-  throw new ImplementationPendingError('parseIntegerLiteral');
+  // Compare digit count and then decimal text before Number could round the value.
+  const digits = text.replace(/^0+/, '') || '0';
+  if (digits.length > maxSafeDigits.length ||
+      (digits.length === maxSafeDigits.length && digits > maxSafeDigits)) {
+    return text;
+  }
+  return Number(digits);
 }

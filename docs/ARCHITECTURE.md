@@ -2,7 +2,7 @@
 
 Foundation and initialization baseline · 2026-12-15
 
-This is the canonical technical architecture. The React shell, liveness endpoint, and ANTLR artifacts are available from initialization. CORE-01 through CORE-04 implement shared errors, task validation, calendar utilities, MongoDB readiness, models and repositories, and the shared Task Service. The TaskLang Engine, production task and DSL endpoints, and production startup composition remain pending. The [offline architecture view](ARCHITECTURE.html) is a companion derived from this document.
+This is the canonical technical architecture. The React shell, liveness endpoint, and ANTLR artifacts are available from initialization. CORE-01 through CORE-04 implement shared errors, task validation, calendar utilities, MongoDB readiness, models and repositories, and the shared Task Service. CORE-05 through CORE-08 implement the TaskLang engine and pass Gate 2. Production task and DSL endpoints and production startup composition remain pending. [Offline architecture view](ARCHITECTURE.html)
 
 ## Three tiers
 
@@ -65,11 +65,11 @@ For future implementation, `useTasks` can expose derived group slices, matching 
 | `backend/src/routes/`, `backend/src/controllers/`, `backend/src/middleware/` | Route registration, transport validation, response mapping, and safe error envelopes. Only the liveness route is mounted. |
 | `backend/src/services/`, `backend/src/validators/`, `backend/src/utils/` | Shared task rules, field validation, calendar helpers, and backend errors. The Task Service factory implements all seven operations with explicit repository dependencies. |
 | `backend/src/repositories/`, `backend/src/models/` | Implemented Task and Counter models and repositories, with explicit connection or model dependencies. |
-| `backend/src/dsl/` | Approved grammar under `grammar/`, ANTLR output under `generated/`, and the pending AST, semantic, interpreter, listener, and pipeline interfaces. |
+| `backend/src/dsl/` | Approved grammar under `grammar/`, ANTLR output under `generated/`, and the implemented diagnostic listener, AST visitor, semantic analyzer, interpreter, and pipeline. |
 | `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke, HTTP, unit, and opt-in MongoDB persistence tests, and module-owned TODOs and fixture guidance. |
 | `.github/`, `docs/` | CI and PR workflow, specifications, plans, verification records, and the approved UI reference. |
 
-Pending controllers and pipeline entry points take explicit dependencies. The proposed Analyze context supplies a read-only task lookup, a clock, and the application timezone. Execute takes the shared Task Service with a clock and timezone. These internal signatures guide development. The REST envelopes and TaskLang semantics remain governed by [API_SPEC.md](API_SPEC.md) and [DSL_SPEC.md](DSL_SPEC.md). See the [initialization verification report](verification/project-initialization.md) for the full layout and test inventory.
+The Analyze entry point takes a read-only task lookup, a clock, and the application timezone. Execute takes the shared Task Service with a clock and timezone and uses its lookup for semantic validation. Both entry points return analysis and a result, with safe error details on failure. An infrastructure failure also retains a separate internal cause for logging. The pending controllers will map pipeline outcomes to the REST envelopes. [REST contract](API_SPEC.md) · [Language specification](DSL_SPEC.md) · [Initialization layout and test inventory](verification/project-initialization.md)
 
 ## Environment and verification
 
@@ -80,5 +80,6 @@ Pending controllers and pipeline entry points take explicit dependencies. The pr
 
 - Run the backend checks with `node:test` through `npm test`. [Gate 1](verification/gate-1-antlr.md) recorded compatibility with the exact tool and runtime pins. Java and `ANTLR_JAR` are needed for regeneration. The generation script uses a relative grammar input and LF output, verified on Windows and Ubuntu.
 - The GitHub Actions workflow targets Linux with Node.js 24. Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and the post-merge build. [Initialization CI evidence](../TASKS.md#initialization-infrastructure)
+- Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. [Gate 2 evidence](../TASKS.md#tasklang-engine)
 - Gate 3 passed against a dedicated local MongoDB server. The dedicated MongoDB CI job remains pending. For that job, use a pinned MongoDB service image with port `27017` published to the runner and a readiness check such as `mongosh --eval 'db.adminCommand({ ping: 1 })'`. Scope `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` to that job. The suite uses isolated fixtures and checks both tasks and counters for no-write cases. [Gate 3 evidence](../TASKS.md#task-service-and-persistence) · [Test commands](../README.md#mongodb-persistence-tests)
 - If the course requires live hosting, use Vercel for the frontend, Render for the backend, and Atlas for storage. Set the public API base URL including `/api` and configure the backend CORS origin to the frontend URL. Store the Atlas URI in the backend host configuration. Public demo data is shared and mutable. Hosting, accounts, and credentials are pending.
