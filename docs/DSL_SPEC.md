@@ -225,7 +225,7 @@ Semantic Analysis validates the supplied calendar date for `due YYYY-MM-DD`. For
 
 ## Planned tests
 
-All 43 language scenarios A01–D14 passed with independent fixtures at Gate 2. Application scenarios E01–E09 remain pending. Run each scenario with independent input and fixtures. Seed IDs 1 and 2 when applicable, reserve 999 as nonexistent, and freeze the clock for dates. Verify both tasks and counters for no-write scenarios. [Gate 2 evidence](../TASKS.md#tasklang-engine)
+All 43 language scenarios A01–D14 passed with independent fixtures at Gate 2. All nine application scenarios E01–E09 passed against isolated MongoDB fixtures at Gate 4. E04 and E05 used the Task REST API for the GUI path. Browser verification remains pending for Gate 5. Run each scenario with independent input and fixtures. Seed IDs 1 and 2 when applicable, reserve 999 as nonexistent, and freeze the clock for dates. Verify both tasks and counters for no-write scenarios. [Gate 2 evidence](../TASKS.md#tasklang-engine) · [Gate 4 evidence](../TASKS.md#rest-and-dsl-integration)
 
 | Case | Input or scenario | Expected |
 | --- | --- | --- |
@@ -284,7 +284,7 @@ All 43 language scenarios A01–D14 passed with independent fixtures at Gate 2. 
 
 ### Additional pending boundary checks
 
-Gate 2 verified these boundaries within the TaskLang engine, including the code-point title limit and resolved deadline dispatch. GUI API checks remain pending. The isolated persistence suite covers the title limit through Mongoose create and update. [Gate 2 evidence](../TASKS.md#tasklang-engine) · [Gate 3 evidence](../TASKS.md#task-service-and-persistence)
+Gate 2 verified these boundaries within the TaskLang engine. Gate 3 covered the title limit through Mongoose create and update. Gate 4 verified the code-point title limit through both REST entry paths, the calendar and relative deadline results through TaskLang HTTP, and omitted and cleared fields. Browser checks remain pending. [Gate 2 evidence](../TASKS.md#tasklang-engine) · [Gate 3 evidence](../TASKS.md#task-service-and-persistence) · [Gate 4 evidence](../TASKS.md#rest-and-dsl-integration)
 
 - **Unicode title length.** Surround titles of 200 and 201 repetitions of `😀` (U+1F600) with spaces. Verify through the GUI API and TaskLang that 200 code points are accepted and stored trimmed and that 201 are rejected without changes to tasks or counters. Exercise the same boundary through Mongoose create and update validation.
 - **Deadline normalization.** Freeze the request clock and verify that relative and absolute expressions remain in the raw AST while the normalized command carries the validated date. Verify explicit clear and omission on update, and check that interpretation forwards the semantic result without reading the clock again.
