@@ -6,7 +6,7 @@
 
 ## Project status
 
-The initialization baseline includes a React shell, an Express liveness route, the approved grammar and generated ANTLR JavaScript, and CI configuration. [Gate 1](docs/verification/gate-1-antlr.md) passed. The reusable MongoDB lifecycle, repositories, and shared Task Service have been verified for Gate 3. Production task and TaskLang routes, startup wiring, the final UI, and all 52 application-level scenarios remain pending. [See the roadmap](TASKS.md).
+The initialization baseline includes a React shell, an Express liveness route, the approved grammar and generated ANTLR JavaScript, and CI configuration. The TaskLang engine passed all 43 language scenarios A01–D14 for Gate 2. The reusable MongoDB lifecycle, repositories, and shared Task Service passed Gate 3. Production task and TaskLang routes, startup wiring, the final UI, and application scenarios E01–E09 remain pending. [Gate 1 evidence](docs/verification/gate-1-antlr.md) · [Gate 2 evidence](TASKS.md#tasklang-engine) · [Roadmap](TASKS.md)
 
 ## Prerequisites
 

@@ -148,7 +148,7 @@
   </div>
   <header class="hero">
     <div class="wrap">
-      <p class="status">Approved design · CORE-01 through CORE-04 implemented</p>
+      <p class="status">Approved design · CORE-01 through CORE-08 implemented</p>
       <h1>System architecture</h1>
       <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
     </div>
@@ -317,7 +317,7 @@
 
     <section id="layout" aria-labelledby="layout-title">
       <h2 id="layout-title">Repository status</h2>
-      <p class="intro">The frontend runs a React shell and the backend serves process liveness. The TaskLang Engine, production task and DSL endpoints, and production startup composition remain pending.</p>
+      <p class="intro">The frontend runs a React shell and the backend serves process liveness. The TaskLang engine is implemented. Production task and DSL endpoints and production startup composition remain pending.</p>
       <div class="paths">
         <article class="card surface">
           <h3>Frontend and backend</h3>
@@ -328,6 +328,7 @@
         <article class="card surface">
           <h3>Verification</h3>
           <p>Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and post-merge build. <a href="../TASKS.md#initialization-infrastructure">Initialization CI evidence</a></p>
+          <p>Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. <a href="../TASKS.md#tasklang-engine">Gate 2 evidence</a></p>
           <p>Gate 3 passed against local MongoDB. The dedicated MongoDB CI job remains pending. <a href="../TASKS.md#task-service-and-persistence">Gate 3 evidence</a> · <a href="../README.md#mongodb-persistence-tests">Test commands</a></p>
         </article>
       </div>

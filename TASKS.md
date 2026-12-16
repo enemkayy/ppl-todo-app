@@ -1,6 +1,6 @@
 # Todo++ implementation roadmap
 
-The owner approved the foundation design and contract defaults. Gates 1 and 3 passed. Gates 2 and 4–6 and all 52 planned application scenarios remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
+The owner approved the foundation design and contract defaults. Gates 1–3 passed, including language-engine scenarios A01–D14. Gates 4–6 and application-level scenarios E01–E09 remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
 
 ## Milestones and owners
 
@@ -17,7 +17,7 @@ The owner approved the foundation design and contract defaults. Gates 1 and 3 pa
 | Gate | Depends on | Work and acceptance criteria | Status |
 | --- | --- | --- | --- |
 | 1. ANTLR 4.9.2 compatibility | Approved draft grammar | Confirm the lab tool and npm runtime are exactly 4.9.2. Generate JavaScript artifacts from the approved draft. In plain Node 24 ESM, import the lexer, parser, and visitor, fill tokens, parse through EOF, visit a valid command, and observe a lexical and a syntax diagnostic. Record versions and results. Escalate an evidenced incompatibility before proceeding with the pipeline or changing the pin. | **Passed** · [Gate 1 evidence](docs/verification/gate-1-antlr.md) |
-| 2. Language engine | Gate 1 | Implement the visitor, semantic validation, normalization, stage reporting, and interpreter dispatch. Use `node:test` with a stubbed Task Service and a frozen clock. Run valid, lexical, syntax, and semantic scenarios A01–D14, plus the boundary checks in the [DSL specification](docs/DSL_SPEC.md#planned-tests). Verify the interpreter uses the resolved `dueDate` and preserves clear and omitted fields. | Pending |
+| 2. Language engine | Gate 1 | Implement the visitor, semantic validation, normalization, stage reporting, and interpreter dispatch. Use `node:test` with a stubbed Task Service and a frozen clock. Run valid, lexical, syntax, and semantic scenarios A01–D14, plus the boundary checks in the [DSL specification](docs/DSL_SPEC.md#planned-tests). Verify the interpreter uses the resolved `dueDate` and preserves clear and omitted fields. | **Passed** · [Language engine evidence](#tasklang-engine) |
 | 3. Task service and persistence | Gate 1 | Implement shared validation, including the Unicode title rule in Mongoose, the unique index, and guarded counter allocation. In a dedicated test database, verify startup rejects a sequence below the highest task ID without altering data. Check concurrent creates, exhaustion, gaps after failed inserts, and restart persistence. Confirm invalid requests allocate no IDs. | **Passed** · [Persistence evidence](#task-service-and-persistence) |
 | 4. REST and DSL integration | Gates 2 and 3 | Wire the eight routes and run contract and integration tests, including E01–E09. Verify task and counter state, GUI/DSL parity, validation, partial analysis, database failures, and a zero-match write after a successful lookup. | Pending |
 | 5. Frontend and UI walkthrough | Gate 4 | Build the [approved UI](DESIGN.md). Verify real console artifacts, stale input handling, task and filter transitions, the shared list and overview, and separate feedback when a save succeeds but refresh fails. Run frontend lint and build. | Pending |
@@ -64,6 +64,27 @@ On Node.js 24.14.1, the three focused suites passed all 27 tests. `npm --prefix 
 On Windows with Node.js 24.14.1, npm 11.11.0, and local MongoDB 8.3.1, the focused suites passed 14 Task Service unit tests and 21 MongoDB integration tests. The full backend suite reported 55 passed, 21 skipped, 71 TODOs, 0 failed, and 0 cancelled with MongoDB checks disabled. With the dedicated test URI configured, it reported 76 passed, 0 skipped, 71 TODOs, 0 failed, and 0 cancelled. [Test commands and fixture isolation](README.md#mongodb-persistence-tests)
 
 The restart check covered a fresh MongoDB connection and fresh repositories and service instances. The production process restart case E06, the application-level concurrency case E07, task and DSL routes, startup composition, and the dedicated MongoDB CI job remain pending at their integration gates.
+
+## TaskLang engine
+
+Khôi owns CORE-05 through CORE-08. Step 8.3 started at main baseline `25ce1169390445c0aa39916ce8f87a072b3215d3` on `feat/tasklang-engine`.
+
+| Task | Verified progress |
+| --- | --- |
+| CORE-05 | The pipeline fills the token stream through EOF and collects lexer and parser diagnostics in listener order. Failed syntax can retain ANTLR's recovered tree. A lexer or parser failure skips AST generation. [Lexical, syntax, and AST tests](backend/tests/unit/ast.test.js) |
+| CORE-06 | The visitor builds all eight raw command types and preserves ordered modifiers and conditions, original case, source deadline expressions, explicit clears, and unsafe decimal text. [Lexical, syntax, and AST tests](backend/tests/unit/ast.test.js) |
+| CORE-07 | SEM-01–SEM-14 validate and normalize fields using shared validators and calendar utilities. Local errors precede any existence lookup. Tests cover safe integer and duration limits, Unicode code points, Gregorian boundaries, timezone midnight, and raw AST preservation. [Semantic tests](backend/tests/unit/semantic.test.js) |
+| CORE-08 | Analyze leaves simulated tasks and counters untouched. Execute reruns analysis, samples its own clock, dispatches through the shared service interface, and forwards the resolved date and explicit clears. Tests cover all eight result shapes, current-data revalidation, target loss, infrastructure failures, and stage artifacts. [Interpreter and pipeline tests](backend/tests/unit/interpreter.test.js) |
+
+The focused suite passed all 43 approved language scenarios (A01–A16, B01–B05, C01–C08, and D01–D14) plus 40 engine boundary and failure checks. It uses independent in-memory Task Service doubles and frozen clocks. The persistence-enabled regression separately ran the 21 existing isolated MongoDB checks.
+
+| Command run on Windows, Node.js 24.14.1, npm 11.11.0 | Passed | Failed | Skipped | Cancelled | TODO |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `node --test backend/tests/unit/ast.test.js backend/tests/unit/semantic.test.js backend/tests/unit/interpreter.test.js` | 83 | 0 | 0 | 0 | 0 |
+| `npm --prefix backend test` with `MONGODB_URI` unset | 138 | 0 | 21 | 0 | 14 |
+| `npm --prefix backend test` with `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` and MongoDB 8.3.1 | 159 | 0 | 0 | 0 | 14 |
+
+The 14 test TODOs belong to future REST and DSL integration. Application scenarios E01–E09, production route and startup wiring, GUI API parity and browser checks, hosted CI on this change, and independent review remain pending. [Isolated database setup](README.md#mongodb-persistence-tests)
 
 ## Review and follow-up
 
