@@ -2,7 +2,7 @@
 
 Foundation and initialization baseline · 2026-12-15
 
-This is the canonical technical architecture. It records the approved design and initialized repository. The React shell, liveness endpoint, and ANTLR artifacts are available. The remaining application behavior is pending. The [offline architecture view](ARCHITECTURE.html) is a companion derived from this document.
+This is the canonical technical architecture. The React shell, liveness endpoint, and ANTLR artifacts are available from initialization. CORE-01 through CORE-04 implement shared errors, task validation, calendar utilities, MongoDB readiness, models and repositories, and the shared Task Service. The TaskLang Engine, production task and DSL endpoints, and production startup composition remain pending. The [offline architecture view](ARCHITECTURE.html) is a companion derived from this document.
 
 ## Three tiers
 
@@ -19,7 +19,7 @@ This is the canonical technical architecture. It records the approved design and
 | Routes and controllers | Accept REST requests, validate transport input, call the task service or DSL pipeline, and map outcomes to API envelopes. GUI task requests go directly to the shared service after request validation. |
 | DSL pipeline | Feed raw text to the generated lexer and parser. The custom visitor builds the raw AST and retains relative and absolute deadline expressions. Semantic Analysis validates and normalizes the command, including resolving deadlines. A custom error listener collects lexer and parser diagnostics. The semantic analyzer uses a read-only task lookup through Task Service. |
 | Interpreter (`CodeRunner`) | Dispatch a successfully validated Execute command to Task Service. Forward the normalized `dueDate` without recalculating it, preserving a clear or omitted field on update. |
-| Task Service | Own task business rules for both GUI and DSL, including defaults, field validation, and normalization. Expose `createTask`, `getAllTasks`, `getTaskById`, `updateTask`, `updateTaskStatus`, `deleteTask`, and `filterTasks`. A REST patch that includes status and other fields is one task update. |
+| Task Service | Own task business rules for both GUI and DSL, including defaults, field validation, and normalization. Implements `createTask`, `getAllTasks`, `getTaskById`, `updateTask`, `updateTaskStatus`, `deleteTask`, and `filterTasks`. Lists and matching filter results use ascending public ID as the approved deterministic order. A REST patch that includes status and other fields is one task update. |
 | Task Repository and models | Perform task queries, atomic task updates and deletes, and counter allocation. Mongoose models define task shape and constraints and maintain timestamps. Keep the repository task-specific and use explicit dependencies. |
 
 The normal task path is **React → Express routes → controllers → Task Service → Task Repository → Mongoose → MongoDB**. DSL requests enter the pipeline from their controllers. The semantic lookup reaches the same repository through Task Service, and only Execute dispatches a validated command through the interpreter. The [language specification](DSL_SPEC.md) defines the pipeline artifacts and semantic rules. The [API specification](API_SPEC.md) defines the HTTP boundary.
@@ -44,6 +44,8 @@ For future implementation, `useTasks` can expose derived group slices, matching 
 
 ## Storage and concurrency
 
+**Connection readiness.** `connectDatabase(uri)` opens a Mongoose connection, verifies the unique public task ID index, and initializes or validates the task ID counter before returning. It closes the connection on failure. The caller owns shutdown of a ready connection. Production startup will compose the lifecycle before serving task and DSL requests under CORE-10.
+
 **`tasks` collection.** MongoDB keeps its internal `_id` as an ObjectId. A unique index protects the positive safe-integer public `id`. Store the trimmed title, status (`pending` or `completed`), priority (`low`, `medium`, or `high`), `dueDate` as `YYYY-MM-DD` or `null`, normalized string `tags`, and `createdAt` and `updatedAt` as MongoDB `Date` values. Defaults are pending, medium, `null`, and `[]`. The API serializes the eight approved public fields. Keep service and model constraints aligned, including calendar validation.
 
 **Shared title validation.** Use the same title rule for GUI and DSL operations, including Semantic Analysis. Require 1–200 Unicode code points after trimming. Use a custom Mongoose title validator that calls the shared rule on creates and updates, and enable update validators. The rule uses code points even when a title occupies more UTF-16 code units.
@@ -59,12 +61,12 @@ For future implementation, `useTasks` can expose derived group slices, matching 
 | `frontend/src/App.jsx`, `frontend/src/pages/` | Application layout and page-level composition. `DashboardPage.jsx` renders the overview heading, console placeholder, and task-list placeholder inside the main layout. |
 | `frontend/src/api/` | One Axios client and task and DSL transport adapters for the approved wire contracts. The shell does not call the pending endpoints. |
 | `frontend/src/components/`, `frontend/src/hooks/`, `frontend/src/utils/` | Presentational regions, request and view state, and display helpers. |
-| `backend/src/config/`, `backend/src/app.js`, `backend/src/server.js` | Read local settings, assemble Express separately from startup, and bind the local HTTP listener. Storage startup is pending. |
+| `backend/src/config/`, `backend/src/app.js`, `backend/src/server.js` | Read local settings, provide reusable MongoDB readiness, assemble Express separately from startup, and bind the local HTTP listener. Production startup wiring is pending. |
 | `backend/src/routes/`, `backend/src/controllers/`, `backend/src/middleware/` | Route registration, transport validation, response mapping, and safe error envelopes. Only the liveness route is mounted. |
-| `backend/src/services/`, `backend/src/validators/`, `backend/src/utils/` | Shared task rules, field validation, calendar helpers, and backend errors. The Task Service factory defines the seven operations and their proposed repository dependencies. Its operations reject until implemented. |
-| `backend/src/repositories/`, `backend/src/models/` | Task and counter access and Mongoose schemas, with explicit connection or model dependencies. Pending factories fail before creating models or performing writes. |
+| `backend/src/services/`, `backend/src/validators/`, `backend/src/utils/` | Shared task rules, field validation, calendar helpers, and backend errors. The Task Service factory implements all seven operations with explicit repository dependencies. |
+| `backend/src/repositories/`, `backend/src/models/` | Implemented Task and Counter models and repositories, with explicit connection or model dependencies. |
 | `backend/src/dsl/` | Approved grammar under `grammar/`, ANTLR output under `generated/`, and the pending AST, semantic, interpreter, listener, and pipeline interfaces. |
-| `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke and HTTP tests, and module-owned TODOs and fixture guidance. |
+| `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke, HTTP, unit, and opt-in MongoDB persistence tests, and module-owned TODOs and fixture guidance. |
 | `.github/`, `docs/` | CI and PR workflow, specifications, plans, verification records, and the approved UI reference. |
 
 Pending controllers and pipeline entry points take explicit dependencies. The proposed Analyze context supplies a read-only task lookup, a clock, and the application timezone. Execute takes the shared Task Service with a clock and timezone. These internal signatures guide development. The REST envelopes and TaskLang semantics remain governed by [API_SPEC.md](API_SPEC.md) and [DSL_SPEC.md](DSL_SPEC.md). See the [initialization verification report](verification/project-initialization.md) for the full layout and test inventory.
@@ -77,6 +79,6 @@ Pending controllers and pipeline entry points take explicit dependencies. The pr
 | Frontend | `VITE_API_URL=/api`. The Vite development server forwards `/api` to `http://localhost:3000`. Keep credentials in the server environment. |
 
 - Run the backend checks with `node:test` through `npm test`. [Gate 1](verification/gate-1-antlr.md) recorded compatibility with the exact tool and runtime pins. Java and `ANTLR_JAR` are needed for regeneration. The generation script uses a relative grammar input and LF output, verified on Windows and Ubuntu.
-- The GitHub Actions workflow targets Linux with Node.js 24. It configures frontend lint and build, backend tests, and an ANTLR drift check using a checksummed JAR from the ANTLR project. Hosted CI execution is pending.
-- Activate the database integration job when the persistence tests can run. Use a pinned MongoDB service image with port `27017` published to the runner and a readiness check such as `mongosh --eval 'db.adminCommand({ ping: 1 })'`. Scope `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` to that job. Tests will use independent data and check both tasks and counters for no-write cases. Development, shared demo and production databases stay outside the CI configuration.
+- The GitHub Actions workflow targets Linux with Node.js 24. Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and the post-merge build. [Initialization CI evidence](../TASKS.md#initialization-infrastructure)
+- Gate 3 passed against a dedicated local MongoDB server. The dedicated MongoDB CI job remains pending. For that job, use a pinned MongoDB service image with port `27017` published to the runner and a readiness check such as `mongosh --eval 'db.adminCommand({ ping: 1 })'`. Scope `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` to that job. The suite uses isolated fixtures and checks both tasks and counters for no-write cases. [Gate 3 evidence](../TASKS.md#task-service-and-persistence) · [Test commands](../README.md#mongodb-persistence-tests)
 - If the course requires live hosting, use Vercel for the frontend, Render for the backend, and Atlas for storage. Set the public API base URL including `/api` and configure the backend CORS origin to the frontend URL. Store the Atlas URI in the backend host configuration. Public demo data is shared and mutable. Hosting, accounts, and credentials are pending.

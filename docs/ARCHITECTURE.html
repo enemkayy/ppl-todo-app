@@ -148,7 +148,7 @@
   </div>
   <header class="hero">
     <div class="wrap">
-      <p class="status">Approved design · infrastructure initialized</p>
+      <p class="status">Approved design · CORE-01 through CORE-04 implemented</p>
       <h1>System architecture</h1>
       <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
     </div>
@@ -316,17 +316,19 @@
     </section>
 
     <section id="layout" aria-labelledby="layout-title">
-      <h2 id="layout-title">Initialized repository</h2>
-      <p class="intro">The frontend runs a React shell. The backend serves process liveness and keeps task, DSL, and persistence modules outside the active request path.</p>
+      <h2 id="layout-title">Repository status</h2>
+      <p class="intro">The frontend runs a React shell and the backend serves process liveness. The TaskLang Engine, production task and DSL endpoints, and production startup composition remain pending.</p>
       <div class="paths">
         <article class="card surface">
           <h3>Frontend and backend</h3>
           <p><code>App.jsx</code> owns the header, footer, and main layout. <code>src/pages/DashboardPage.jsx</code> composes the overview, console, and task list and will coordinate their shared task and DSL state.</p>
-          <p><code>backend/</code> holds Express startup, the service and storage scaffolds, and the TaskLang grammar and generated JavaScript.</p>
+          <p><code>backend/</code> includes shared errors, task validation, and calendar utilities, the Task and Counter models and repositories, and all seven Task Service operations. Lists and matching filter results use ascending public ID.</p>
+          <p><code>connectDatabase(uri)</code> verifies the unique task ID index and initializes or validates the counter before returning. It closes the connection on failure. The caller owns shutdown of a ready connection.</p>
         </article>
         <article class="card surface">
           <h3>Verification</h3>
-          <p><code>backend/tests/</code> runs ANTLR and liveness checks and records pending application cases. <code>.github/</code> configures lint, build, backend tests, and grammar regeneration. Hosted CI and database tests are pending.</p>
+          <p>Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and post-merge build. <a href="../TASKS.md#initialization-infrastructure">Initialization CI evidence</a></p>
+          <p>Gate 3 passed against local MongoDB. The dedicated MongoDB CI job remains pending. <a href="../TASKS.md#task-service-and-persistence">Gate 3 evidence</a> · <a href="../README.md#mongodb-persistence-tests">Test commands</a></p>
         </article>
       </div>
     </section>

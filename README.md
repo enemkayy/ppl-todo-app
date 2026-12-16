@@ -6,13 +6,13 @@
 
 ## Project status
 
-The initialization baseline includes a React shell, an Express liveness route, the approved grammar and generated ANTLR JavaScript, and CI configuration. [Gate 1](docs/verification/gate-1-antlr.md) passed. Task CRUD, storage, the production DSL engine, the final UI, and all 52 planned application scenarios are pending. [See the roadmap](TASKS.md).
+The initialization baseline includes a React shell, an Express liveness route, the approved grammar and generated ANTLR JavaScript, and CI configuration. [Gate 1](docs/verification/gate-1-antlr.md) passed. The reusable MongoDB lifecycle, repositories, and shared Task Service have been verified for Gate 3. Production task and TaskLang routes, startup wiring, the final UI, and all 52 application-level scenarios remain pending. [See the roadmap](TASKS.md).
 
 ## Prerequisites
 
 - Git, Node.js 24 LTS, and npm. Local verification used Git `2.53.0.windows.2`, Node.js `24.14.1`, and npm `11.11.0`.
 - To regenerate TaskLang artifacts, install Java and obtain the ANTLR Tool **4.9.2** complete JAR. Windows and Ubuntu verification used Java `25.0.2` LTS. [Get the pinned JAR](https://www.antlr.org/download/antlr-4.9.2-complete.jar).
-- The shell, health endpoint, and current tests run without a database or Atlas credentials.
+- The shell, health endpoint, and default backend test run work without a database. The persistence integration suite requires a reachable local MongoDB instance.
 
 ## Run locally
 
@@ -38,7 +38,7 @@ The local defaults work directly. To override them, copy the package's `.env.exa
 
 | Package | Variables |
 | --- | --- |
-| Backend | `PORT=3000`, `FRONTEND_ORIGIN=http://localhost:5173`, and `APP_TIMEZONE=Asia/Ho_Chi_Minh`. `MONGODB_URI=mongodb://localhost:27017/todopp` is reserved for the persistence gate. |
+| Backend | `PORT=3000`, `FRONTEND_ORIGIN=http://localhost:5173`, and `APP_TIMEZONE=Asia/Ho_Chi_Minh`. The development URI is `MONGODB_URI=mongodb://localhost:27017/todopp`. Server startup will use it when CORE-10 wires in storage. |
 | Frontend | `VITE_API_URL=/api`. In development, Vite forwards `/api` to `http://localhost:3000`. Keep secrets out of browser configuration. |
 
 ## Test, build, and regenerate
@@ -50,6 +50,24 @@ npm --prefix backend test
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
+
+### MongoDB persistence tests
+
+With MongoDB listening on `127.0.0.1:27017`, set the exact dedicated test URI in the shell. Each test case uses a fresh database with a `todopp_test_` prefix and a random suffix. Cleanup verifies the target and drops only that case's database. The suite reports skips when `MONGODB_URI` is unset and fails when the configured target is disallowed or unreachable.
+
+```powershell
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/todopp_test'
+node --test backend/tests/integration/persistence.test.js
+Remove-Item Env:MONGODB_URI
+```
+
+```sh
+MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test node --test backend/tests/integration/persistence.test.js
+```
+
+Use `npm --prefix backend test` with the same test URI to run the full backend suite including persistence. The dedicated MongoDB CI job is pending.
+
+### Regenerate TaskLang artifacts
 
 Set `ANTLR_JAR` in the shell before regenerating. The script checks the tool version and writes seven artifacts under `backend/src/dsl/generated/`.
 
@@ -69,7 +87,7 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | Directory | Responsibility |
 | --- | --- |
 | `frontend/` | Vite, React, Tailwind CSS, the application layout in `src/App.jsx`, the page in `src/pages/DashboardPage.jsx`, and shared Axios adapters and hook scaffolds |
-| `backend/` | Express startup, routers, service and storage scaffolds, TaskLang grammar and artifacts, and tests |
+| `backend/` | Express startup and router scaffolds, shared Task Service and storage, TaskLang grammar and artifacts, and tests |
 | `.github/` | CI workflow and pull request template |
 | `docs/` | Specifications, UI reference, plans, and verification records |
 
