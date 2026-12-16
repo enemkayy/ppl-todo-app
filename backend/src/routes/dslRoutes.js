@@ -1,12 +1,14 @@
-/** Pending module. Mount the REST DSL routes once their controllers are available. See docs/API_SPEC.md#routes. */
-import { ImplementationPendingError } from '../utils/errors.js';
+/** Register the Analyze and Execute routes (docs/API_SPEC.md#routes). */
+import { Router } from 'express';
 
 /**
- * @param {object} controller Analyze and Execute REST handlers.
+ * Bind the two approved POST paths to the DSL controller.
+ * @param {ReturnType<typeof import('../controllers/dslController.js').createDslController>} controller DSL REST handlers.
  * @returns {import('express').Router} Router mountable under /api.
- * @throws {ImplementationPendingError} Until Gate 4 is implemented.
  */
 export function dslRoutes(controller) {
-  // TODO(Gate 4): Register POST /dsl/analyze and POST /dsl/execute only after their controllers are usable.
-  throw new ImplementationPendingError('dslRoutes');
+  const router = Router();
+  router.post('/dsl/analyze', controller.analyze);
+  router.post('/dsl/execute', controller.execute);
+  return router;
 }

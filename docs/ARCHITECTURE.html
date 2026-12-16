@@ -148,7 +148,7 @@
   </div>
   <header class="hero">
     <div class="wrap">
-      <p class="status">Approved design · CORE-01 through CORE-08 implemented</p>
+      <p class="status">Approved design · CORE-01 through CORE-10 implemented</p>
       <h1>System architecture</h1>
       <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
     </div>
@@ -317,19 +317,21 @@
 
     <section id="layout" aria-labelledby="layout-title">
       <h2 id="layout-title">Repository status</h2>
-      <p class="intro">The frontend runs a React shell and the backend serves process liveness. The TaskLang engine is implemented. Production task and DSL endpoints and production startup composition remain pending.</p>
+      <p class="intro">The frontend runs a React shell. The backend serves process liveness, task REST routes, and TaskLang Analyze and Execute.</p>
       <div class="paths">
         <article class="card surface">
           <h3>Frontend and backend</h3>
           <p><code>App.jsx</code> owns the header, footer, and main layout. <code>src/pages/DashboardPage.jsx</code> composes the overview, console, and task list and will coordinate their shared task and DSL state.</p>
           <p><code>backend/</code> includes shared errors, task validation, and calendar utilities, the Task and Counter models and repositories, and all seven Task Service operations. Lists and matching filter results use ascending public ID.</p>
-          <p><code>connectDatabase(uri)</code> verifies the unique task ID index and initializes or validates the counter before returning. It closes the connection on failure. The caller owns shutdown of a ready connection.</p>
+          <p><code>connectDatabase(uri)</code> verifies the unique task ID index and initializes or validates the counter before returning. The server then builds one Task Service for task and DSL requests and binds to localhost. Shutdown drains HTTP responses before closing MongoDB.</p>
+          <p><code>createApp</code> takes explicit HTTP settings, the shared Task Service, and an optional clock. Analyze receives only a task lookup for database access.</p>
         </article>
         <article class="card surface">
           <h3>Verification</h3>
           <p>Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and post-merge build. <a href="../TASKS.md#initialization-infrastructure">Initialization CI evidence</a></p>
           <p>Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. <a href="../TASKS.md#tasklang-engine">Gate 2 evidence</a></p>
           <p>Gate 3 passed against local MongoDB. The dedicated MongoDB CI job remains pending. <a href="../TASKS.md#task-service-and-persistence">Gate 3 evidence</a> · <a href="../README.md#mongodb-persistence-tests">Test commands</a></p>
+          <p>Gate 4 passed application scenarios E01–E09, including a restart of the real server entry point. Browser acceptance is pending for Gate 5. <a href="../TASKS.md#rest-and-dsl-integration">Gate 4 evidence</a></p>
         </article>
       </div>
     </section>

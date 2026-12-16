@@ -2,7 +2,7 @@
 
 Foundation and initialization baseline · 2026-12-15
 
-This is the canonical technical architecture. The React shell, liveness endpoint, and ANTLR artifacts are available from initialization. CORE-01 through CORE-04 implement shared errors, task validation, calendar utilities, MongoDB readiness, models and repositories, and the shared Task Service. CORE-05 through CORE-08 implement the TaskLang engine and pass Gate 2. Production task and DSL endpoints and production startup composition remain pending. [Offline architecture view](ARCHITECTURE.html)
+This is the canonical technical architecture. The React shell, liveness endpoint, and ANTLR artifacts are available from initialization. CORE-01 through CORE-04 implement shared errors, task validation, calendar utilities, MongoDB readiness, models and repositories, and the shared Task Service. CORE-05 through CORE-08 implement the TaskLang engine. CORE-09 and CORE-10 implement the task and DSL REST endpoints and compose production startup. [Offline architecture view](ARCHITECTURE.html) · [Gate 4 evidence](../TASKS.md#rest-and-dsl-integration)
 
 ## Three tiers
 
@@ -44,7 +44,7 @@ For future implementation, `useTasks` can expose derived group slices, matching 
 
 ## Storage and concurrency
 
-**Connection readiness.** `connectDatabase(uri)` opens a Mongoose connection, verifies the unique public task ID index, and initializes or validates the task ID counter before returning. It closes the connection on failure. The caller owns shutdown of a ready connection. Production startup will compose the lifecycle before serving task and DSL requests under CORE-10.
+**Connection readiness.** `connectDatabase(uri)` opens a Mongoose connection, registers the Task and Counter models, verifies the unique public task ID index, and initializes or validates the task ID counter before returning. It closes the connection on failure. The server entry point uses the ready connection's models to construct the repositories and one shared Task Service, then binds to localhost. A readiness failure prevents the listener from opening. A bind failure releases the ready database connection. On shutdown, the server stops accepting requests, finishes active HTTP responses, and closes the connection.
 
 **`tasks` collection.** MongoDB keeps its internal `_id` as an ObjectId. A unique index protects the positive safe-integer public `id`. Store the trimmed title, status (`pending` or `completed`), priority (`low`, `medium`, or `high`), `dueDate` as `YYYY-MM-DD` or `null`, normalized string `tags`, and `createdAt` and `updatedAt` as MongoDB `Date` values. Defaults are pending, medium, `null`, and `[]`. The API serializes the eight approved public fields. Keep service and model constraints aligned, including calendar validation.
 
@@ -59,27 +59,28 @@ For future implementation, `useTasks` can expose derived group slices, matching 
 | Directory | Responsibility and status |
 | --- | --- |
 | `frontend/src/App.jsx`, `frontend/src/pages/` | Application layout and page-level composition. `DashboardPage.jsx` renders the overview heading, console placeholder, and task-list placeholder inside the main layout. |
-| `frontend/src/api/` | One Axios client and task and DSL transport adapters for the approved wire contracts. The shell does not call the pending endpoints. |
+| `frontend/src/api/` | One Axios client and task and DSL transport adapters for the approved wire contracts. The React shell's interactive integration is pending. |
 | `frontend/src/components/`, `frontend/src/hooks/`, `frontend/src/utils/` | Presentational regions, request and view state, and display helpers. |
-| `backend/src/config/`, `backend/src/app.js`, `backend/src/server.js` | Read local settings, provide reusable MongoDB readiness, assemble Express separately from startup, and bind the local HTTP listener. Production startup wiring is pending. |
-| `backend/src/routes/`, `backend/src/controllers/`, `backend/src/middleware/` | Route registration, transport validation, response mapping, and safe error envelopes. Only the liveness route is mounted. |
+| `backend/src/config/`, `backend/src/app.js`, `backend/src/server.js` | Read local settings, provide reusable MongoDB readiness, assemble Express separately from startup, and bind and close the local HTTP listener. |
+| `backend/src/routes/`, `backend/src/controllers/`, `backend/src/middleware/` | Task, DSL and liveness route registration, transport validation, response mapping, and safe error envelopes. |
 | `backend/src/services/`, `backend/src/validators/`, `backend/src/utils/` | Shared task rules, field validation, calendar helpers, and backend errors. The Task Service factory implements all seven operations with explicit repository dependencies. |
 | `backend/src/repositories/`, `backend/src/models/` | Implemented Task and Counter models and repositories, with explicit connection or model dependencies. |
 | `backend/src/dsl/` | Approved grammar under `grammar/`, ANTLR output under `generated/`, and the implemented diagnostic listener, AST visitor, semantic analyzer, interpreter, and pipeline. |
-| `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke, HTTP, unit, and opt-in MongoDB persistence tests, and module-owned TODOs and fixture guidance. |
+| `backend/scripts/`, `backend/tests/` | Reproducible grammar generation, executable smoke, HTTP, unit, and opt-in MongoDB persistence and application integration tests. |
 | `.github/`, `docs/` | CI and PR workflow, specifications, plans, verification records, and the approved UI reference. |
 
-The Analyze entry point takes a read-only task lookup, a clock, and the application timezone. Execute takes the shared Task Service with a clock and timezone and uses its lookup for semantic validation. Both entry points return analysis and a result, with safe error details on failure. An infrastructure failure also retains a separate internal cause for logging. The pending controllers will map pipeline outcomes to the REST envelopes. [REST contract](API_SPEC.md) · [Language specification](DSL_SPEC.md) · [Initialization layout and test inventory](verification/project-initialization.md)
+`createApp({frontendOrigin, appTimezone, taskService, clock})` takes explicit dependencies. The optional clock defaults to the current time. The factory assembles CORS, JSON parsing, routes and error handling without opening a listener or database connection. Analyze receives a read-only task lookup, the clock and timezone. Execute receives the same Task Service as the Task REST controller and uses its lookup for fresh semantic validation. The DSL controller maps the pipeline's stage and dispatch outcomes to HTTP and exposes only its approved public fields. Logs retain the failed stage and a numeric database error code when available. [REST contract](API_SPEC.md) · [Language specification](DSL_SPEC.md)
 
 ## Environment and verification
 
 | Component | Local setting |
 | --- | --- |
-| Backend | `PORT=3000`, `APP_TIMEZONE=Asia/Ho_Chi_Minh`, `FRONTEND_ORIGIN=http://localhost:5173`. The server binds to localhost. Persistence will use `MONGODB_URI=mongodb://localhost:27017/todopp` or a private Atlas URI. |
+| Backend | `PORT=3000`, `APP_TIMEZONE=Asia/Ho_Chi_Minh`, `FRONTEND_ORIGIN=http://localhost:5173`. The server binds to localhost. Set `MONGODB_URI=mongodb://localhost:27017/todopp` for local development or provide a private MongoDB URI. |
 | Frontend | `VITE_API_URL=/api`. The Vite development server forwards `/api` to `http://localhost:3000`. Keep credentials in the server environment. |
 
 - Run the backend checks with `node:test` through `npm test`. [Gate 1](verification/gate-1-antlr.md) recorded compatibility with the exact tool and runtime pins. Java and `ANTLR_JAR` are needed for regeneration. The generation script uses a relative grammar input and LF output, verified on Windows and Ubuntu.
 - The GitHub Actions workflow targets Linux with Node.js 24. Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and the post-merge build. [Initialization CI evidence](../TASKS.md#initialization-infrastructure)
 - Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. [Gate 2 evidence](../TASKS.md#tasklang-engine)
 - Gate 3 passed against a dedicated local MongoDB server. The dedicated MongoDB CI job remains pending. For that job, use a pinned MongoDB service image with port `27017` published to the runner and a readiness check such as `mongosh --eval 'db.adminCommand({ ping: 1 })'`. Scope `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` to that job. The suite uses isolated fixtures and checks both tasks and counters for no-write cases. [Gate 3 evidence](../TASKS.md#task-service-and-persistence) · [Test commands](../README.md#mongodb-persistence-tests)
+- Gate 4 passed local HTTP contract and application scenarios E01–E09, including restart of the production entry point, shared ID allocation, and a rejected MongoDB write with complete analysis. Browser acceptance is pending for Gate 5. [Gate 4 evidence](../TASKS.md#rest-and-dsl-integration)
 - If the course requires live hosting, use Vercel for the frontend, Render for the backend, and Atlas for storage. Set the public API base URL including `/api` and configure the backend CORS origin to the frontend URL. Store the Atlas URI in the backend host configuration. Public demo data is shared and mutable. Hosting, accounts, and credentials are pending.

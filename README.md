@@ -6,17 +6,17 @@
 
 ## Project status
 
-The initialization baseline includes a React shell, an Express liveness route, the approved grammar and generated ANTLR JavaScript, and CI configuration. The TaskLang engine passed all 43 language scenarios A01–D14 for Gate 2. The reusable MongoDB lifecycle, repositories, and shared Task Service passed Gate 3. Production task and TaskLang routes, startup wiring, the final UI, and application scenarios E01–E09 remain pending. [Gate 1 evidence](docs/verification/gate-1-antlr.md) · [Gate 2 evidence](TASKS.md#tasklang-engine) · [Roadmap](TASKS.md)
+The TaskLang engine passed all 43 language scenarios A01–D14. The Task REST and TaskLang endpoints share one MongoDB-backed Task Service. Local Gate 4 verification passed application scenarios E01–E09, including an actual server restart. The frontend is a React shell. Browser acceptance, Core Demo and Full MVP verification remain pending. [Roadmap and verification](TASKS.md)
 
 ## Prerequisites
 
 - Git, Node.js 24 LTS, and npm. Local verification used Git `2.53.0.windows.2`, Node.js `24.14.1`, and npm `11.11.0`.
 - To regenerate TaskLang artifacts, install Java and obtain the ANTLR Tool **4.9.2** complete JAR. Windows and Ubuntu verification used Java `25.0.2` LTS. [Get the pinned JAR](https://www.antlr.org/download/antlr-4.9.2-complete.jar).
-- The shell, health endpoint, and default backend test run work without a database. The persistence integration suite requires a reachable local MongoDB instance.
+- Backend startup requires a configured, reachable MongoDB instance. The default backend test suite runs its database-independent tests with `MONGODB_URI` unset.
 
 ## Run locally
 
-Install each package from its lockfile in separate terminals.
+Start MongoDB and set `MONGODB_URI` in the backend environment. For a local instance, copy `backend/.env.example` to `backend/.env` if the file is absent, then check the URI in the copy. Install each package from its lockfile in separate terminals.
 
 ```sh
 cd backend
@@ -30,15 +30,15 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. Both `http://localhost:3000/api/health` and the Vite proxy at `http://localhost:5173/api/health` should respond with `{"ok":true,"data":{"status":"ok"}}`. Run `npm start` from `backend/` to start the server without watch mode. Stop the servers with Ctrl+C.
+Open `http://localhost:5173`. The backend verifies the unique task ID index and counter before opening the localhost listener. After startup, both `http://localhost:3000/api/health` and the Vite proxy at `http://localhost:5173/api/health` should return `{"ok":true,"data":{"status":"ok"}}`. Health reports process liveness. Run `npm start` from `backend/` to start the server without watch mode. Stop the servers with Ctrl+C.
 
 ## Environment
 
-The local defaults work directly. To override them, copy the package's `.env.example` to `.env` and edit the copy.
+Use the package's `.env.example` as a template. The backend reads its optional `.env` file and honors variables already set in the process environment.
 
 | Package | Variables |
 | --- | --- |
-| Backend | `PORT=3000`, `FRONTEND_ORIGIN=http://localhost:5173`, and `APP_TIMEZONE=Asia/Ho_Chi_Minh`. The development URI is `MONGODB_URI=mongodb://localhost:27017/todopp`. Server startup will use it when CORE-10 wires in storage. |
+| Backend | Defaults are `PORT=3000`, `FRONTEND_ORIGIN=http://localhost:5173`, and `APP_TIMEZONE=Asia/Ho_Chi_Minh`. Set `MONGODB_URI` to `mongodb://localhost:27017/todopp` for the local development database or supply a private MongoDB URI. |
 | Frontend | `VITE_API_URL=/api`. In development, Vite forwards `/api` to `http://localhost:3000`. Keep secrets out of browser configuration. |
 
 ## Test, build, and regenerate
@@ -53,19 +53,19 @@ npm --prefix frontend run build
 
 ### MongoDB persistence tests
 
-With MongoDB listening on `127.0.0.1:27017`, set the exact dedicated test URI in the shell. Each test case uses a fresh database with a `todopp_test_` prefix and a random suffix. Cleanup verifies the target and drops only that case's database. The suite reports skips when `MONGODB_URI` is unset and fails when the configured target is disallowed or unreachable.
+With MongoDB listening on `127.0.0.1:27017`, set the exact dedicated test URI in the shell. Each persistence or application integration case uses a fresh database with a `todopp_test_` prefix and a random suffix. Cleanup verifies the target and drops only that case's database. Database-dependent cases are skipped when `MONGODB_URI` is unset. A disallowed or unreachable configured target fails the checks.
 
 ```powershell
 $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/todopp_test'
-node --test backend/tests/integration/persistence.test.js
+npm --prefix backend test
 Remove-Item Env:MONGODB_URI
 ```
 
 ```sh
-MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test node --test backend/tests/integration/persistence.test.js
+MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test npm --prefix backend test
 ```
 
-Use `npm --prefix backend test` with the same test URI to run the full backend suite including persistence. The dedicated MongoDB CI job is pending.
+The full suite includes the Task Service persistence tests and the REST, TaskLang and production process scenarios. The dedicated MongoDB CI job is pending. [Gate 4 evidence](TASKS.md#rest-and-dsl-integration) · [Test fixtures](backend/tests/fixtures/README.md)
 
 ### Regenerate TaskLang artifacts
 
@@ -87,7 +87,7 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | Directory | Responsibility |
 | --- | --- |
 | `frontend/` | Vite, React, Tailwind CSS, the application layout in `src/App.jsx`, the page in `src/pages/DashboardPage.jsx`, and shared Axios adapters and hook scaffolds |
-| `backend/` | Express startup and router scaffolds, shared Task Service and storage, TaskLang grammar and artifacts, and tests |
+| `backend/` | Express startup and routes, shared Task Service and storage, TaskLang grammar and artifacts, and tests |
 | `.github/` | CI workflow and pull request template |
 | `docs/` | Specifications, UI reference, plans, and verification records |
 

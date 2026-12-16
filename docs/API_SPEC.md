@@ -1,6 +1,6 @@
 # Todo++ REST API
 
-This is the approved wire contract for the planned Express API. Endpoint implementation and contract tests are pending. The API uses JSON and starts at `/api`. `TaskLang` syntax and semantic rules live in the [language specification](DSL_SPEC.md).
+This is the approved wire contract for the Express API. The API uses JSON and starts at `/api`. All eight endpoints were exercised in local Gate 4 tests. [Verification](../TASKS.md#rest-and-dsl-integration) · [TaskLang syntax and semantics](DSL_SPEC.md)
 
 ## Routes
 

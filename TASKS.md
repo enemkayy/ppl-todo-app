@@ -1,6 +1,6 @@
 # Todo++ implementation roadmap
 
-The owner approved the foundation design and contract defaults. Gates 1–3 passed, including language-engine scenarios A01–D14. Gates 4–6 and application-level scenarios E01–E09 remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
+The owner approved the foundation design and contract defaults. Gates 1–4 passed locally, including language-engine scenarios A01–D14 and application scenarios E01–E09. Gates 5–6 remain pending. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
 
 ## Milestones and owners
 
@@ -19,7 +19,7 @@ The owner approved the foundation design and contract defaults. Gates 1–3 pass
 | 1. ANTLR 4.9.2 compatibility | Approved draft grammar | Confirm the lab tool and npm runtime are exactly 4.9.2. Generate JavaScript artifacts from the approved draft. In plain Node 24 ESM, import the lexer, parser, and visitor, fill tokens, parse through EOF, visit a valid command, and observe a lexical and a syntax diagnostic. Record versions and results. Escalate an evidenced incompatibility before proceeding with the pipeline or changing the pin. | **Passed** · [Gate 1 evidence](docs/verification/gate-1-antlr.md) |
 | 2. Language engine | Gate 1 | Implement the visitor, semantic validation, normalization, stage reporting, and interpreter dispatch. Use `node:test` with a stubbed Task Service and a frozen clock. Run valid, lexical, syntax, and semantic scenarios A01–D14, plus the boundary checks in the [DSL specification](docs/DSL_SPEC.md#planned-tests). Verify the interpreter uses the resolved `dueDate` and preserves clear and omitted fields. | **Passed** · [Language engine evidence](#tasklang-engine) |
 | 3. Task service and persistence | Gate 1 | Implement shared validation, including the Unicode title rule in Mongoose, the unique index, and guarded counter allocation. In a dedicated test database, verify startup rejects a sequence below the highest task ID without altering data. Check concurrent creates, exhaustion, gaps after failed inserts, and restart persistence. Confirm invalid requests allocate no IDs. | **Passed** · [Persistence evidence](#task-service-and-persistence) |
-| 4. REST and DSL integration | Gates 2 and 3 | Wire the eight routes and run contract and integration tests, including E01–E09. Verify task and counter state, GUI/DSL parity, validation, partial analysis, database failures, and a zero-match write after a successful lookup. | Pending |
+| 4. REST and DSL integration | Gates 2 and 3 | Wire the eight routes and run contract and integration tests, including E01–E09. Verify task and counter state, GUI/DSL parity, validation, partial analysis, database failures, and a zero-match write after a successful lookup. | **Passed locally** · [Integration evidence](#rest-and-dsl-integration) |
 | 5. Frontend and UI walkthrough | Gate 4 | Build the [approved UI](DESIGN.md). Verify real console artifacts, stale input handling, task and filter transitions, the shared list and overview, and separate feedback when a save succeeds but refresh fails. Run frontend lint and build. | Pending |
 | 6. CI and local demo | Gates 4 and 5 | Verify a clean checkout, lockfile installs, test and build commands, and GitHub Actions with a dedicated MongoDB service. Update the README with the verified steps. Run the [MVP acceptance checks](PRODUCT.md#mvp-acceptance) and record results before the demo. | Pending |
 
@@ -63,7 +63,7 @@ On Node.js 24.14.1, the three focused suites passed all 27 tests. `npm --prefix 
 
 On Windows with Node.js 24.14.1, npm 11.11.0, and local MongoDB 8.3.1, the focused suites passed 14 Task Service unit tests and 21 MongoDB integration tests. The full backend suite reported 55 passed, 21 skipped, 71 TODOs, 0 failed, and 0 cancelled with MongoDB checks disabled. With the dedicated test URI configured, it reported 76 passed, 0 skipped, 71 TODOs, 0 failed, and 0 cancelled. [Test commands and fixture isolation](README.md#mongodb-persistence-tests)
 
-The restart check covered a fresh MongoDB connection and fresh repositories and service instances. The production process restart case E06, the application-level concurrency case E07, task and DSL routes, startup composition, and the dedicated MongoDB CI job remain pending at their integration gates.
+The Gate 3 restart check covered a fresh MongoDB connection and fresh repositories and service instances. Gate 4 separately verified a production process restart and mixed HTTP concurrency. The dedicated MongoDB CI job remains pending. [Gate 4 evidence](#rest-and-dsl-integration)
 
 ## TaskLang engine
 
@@ -84,7 +84,54 @@ The focused suite passed all 43 approved language scenarios (A01–A16, B01–B0
 | `npm --prefix backend test` with `MONGODB_URI` unset | 138 | 0 | 21 | 0 | 14 |
 | `npm --prefix backend test` with `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` and MongoDB 8.3.1 | 159 | 0 | 0 | 0 | 14 |
 
-The 14 test TODOs belong to future REST and DSL integration. Application scenarios E01–E09, production route and startup wiring, GUI API parity and browser checks, hosted CI on this change, and independent review remain pending. [Isolated database setup](README.md#mongodb-persistence-tests)
+The 14 REST integration TODOs in the Gate 2 baseline were completed in Step 8.4. [Gate 4 evidence](#rest-and-dsl-integration)
+
+## REST and DSL integration
+
+Khôi owns CORE-09 and CORE-10. Step 8.4 started from main at `739facaf471dd26c0a29bce589e0c48962f706f9` on `feat/core-rest-api`.
+
+| Task | Verified progress |
+| --- | --- |
+| CORE-09 | Five task REST routes validate path IDs, filter criteria and write bodies, then delegate to Task Service. Tests verify the eight-field DTO, ordered filtering, safe errors, no writes on invalid requests, one service call for a mixed patch, explicit clears, and 404 on zero-match writes. [Task REST tests](backend/tests/integration/taskApi.test.js) |
+| CORE-10 | Analyze and Execute preserve raw input, artifacts and stage errors. All eight TaskLang result variants were exercised through HTTP. Startup waits for MongoDB readiness, creates the shared Task Service, and releases the owned listener and connection on shutdown. All eight HTTP routes, including liveness and CORS, were verified. [DSL REST tests](backend/tests/integration/dslApi.test.js) · [Startup tests](backend/tests/integration/server.test.js) · [HTTP infrastructure tests](backend/tests/integration/health.test.js) |
+
+| Scenario | Local MongoDB evidence |
+| --- | --- |
+| E01 | Analyze returned tokens, parse tree, raw AST and successful semantics for a valid edit. Task and counter snapshots matched. |
+| E02 | Execute persisted task 1 with the relative deadline resolved in the injected timezone from one clock sample. The counter was 1. |
+| E03 | Invalid lexical, syntax and semantic commands left tasks and counter unchanged. The tests also verified listener diagnostic order, recovered trees and ordered semantic errors. |
+| E04 | A task created through Task REST was returned by TaskLang `show`. |
+| E05 | A task created through TaskLang was updated through Task REST and read back through TaskLang with matching data. |
+| E06 | The actual `backend/src/server.js` process wrote IDs 1 and 2, drained and exited with code 0. A second process bound the same port with the same isolated database, read both tasks, and allocated ID 3. |
+| E07 | The actual server handled 24 concurrent creates across task and DSL routes. HTTP and MongoDB agreed on IDs 1–24 and the counter was 24. |
+| E08 | A MongoDB `collMod` validator rejected the actual task insert with code 121 during interpretation. The HTTP 500 returned `EXECUTION_ERROR` at `execution` and retained the completed analysis. The failed insert left the approved ID gap, and the next create used ID 2. |
+| E09 | Analyze passed before a task was deleted through REST. Execute resolved current data and returned `SEM-04` at `semantic` with unchanged post-delete task and counter state. |
+
+The startup tests also verified a rejected inconsistent counter with unchanged documents and a bind failure on an occupied localhost port. The semantic lookup infrastructure error uses a controlled exception. The lost-target dispatch test interleaves an actual MongoDB deletion after the successful lookup. All 14 original REST integration TODOs were replaced by executable assertions.
+
+Local verification used Windows, Node.js 24.14.1, npm 11.11.0 and MongoDB 8.3.1. The MongoDB-enabled rows set `MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test` in PowerShell. Each database-dependent case owns a random `todopp_test_` namespace. Cleanup closes its HTTP, process and database resources and guards the database drop. [Fixture details](backend/tests/fixtures/README.md)
+
+| Command | Passed | Failed | Skipped | Cancelled | TODO |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `node --test backend/tests/integration/taskApi.test.js` (MongoDB enabled) | 9 | 0 | 0 | 0 | 0 |
+| `node --test backend/tests/integration/dslApi.test.js backend/tests/integration/health.test.js backend/tests/integration/server.test.js` (MongoDB enabled) | 19 | 0 | 0 | 0 | 0 |
+| `npm.cmd --prefix backend test` (`MONGODB_URI` unset) | 146 | 0 | 38 | 0 | 0 |
+| `npm.cmd --prefix backend test` (MongoDB enabled) | 184 | 0 | 0 | 0 | 0 |
+
+`npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run build` and `git diff --check` passed. E04 and E05 used the Task REST API for the GUI path. Actual browser interaction, supplementary GUI integration, Core Demo, Full MVP, Gates 5–6, the dedicated MongoDB CI job and hosted CI for this change remain pending.
+
+### Independent review follow-up
+
+The initial independent review gave Step 8.4 a conditional pass. The corrections add bounded, cancellable HTTP requests and require confirmation that fixture writers are closed before dropping the isolated database. The offline architecture's status now records CORE-01 through CORE-10. Gate 4 remains passed locally, including E01–E09. The independent follow-up review passed and confirmed both findings were resolved. The owner authorized committing and pushing the feature branch and opening a pull request.
+
+The new regression checks include a stalled response body and three child probes against MongoDB. The HTTP deadline probe observed `TimeoutError`. The `node:test` deadline probe observed a test cancellation and an HTTP `AbortError`. The ordinary assertion probe recorded the expected assertion failure and an HTTP `AbortError` during cleanup. For each child, the parent observed its exit, confirmed the listener refused connections and verified the probe namespace was gone. The deliberate child failures are assertions within the successful parent tests. [Cleanup checks](backend/tests/integration/httpCleanup.test.js)
+
+| Command | Passed | Failed | Skipped | Cancelled | TODO |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `node --test backend/tests/integration/httpCleanup.test.js` (MongoDB enabled) | 4 | 0 | 0 | 0 | 0 |
+| `node --test backend/tests/integration/taskApi.test.js backend/tests/integration/dslApi.test.js backend/tests/integration/health.test.js backend/tests/integration/server.test.js` (MongoDB enabled) | 28 | 0 | 0 | 0 | 0 |
+| `npm.cmd --prefix backend test` (`MONGODB_URI` unset) | 147 | 0 | 41 | 0 | 0 |
+| `npm.cmd --prefix backend test` (MongoDB enabled) | 188 | 0 | 0 | 0 | 0 |
 
 ## Review and follow-up
 
