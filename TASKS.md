@@ -32,6 +32,15 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. G
 
 Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall acceptance for Gate 5. At Gate 5, Thái owns create and edit forms, Siêu owns the overview, filters, and guide, and Cao owns task action controls. Each contributor owns integration and testing for their feature. The [canonical task inventory](docs/plans/TEAM_ASSIGNMENT.md#task-inventory) maps individual tasks to owners.
 
+## Shared backend foundation
+
+| Task | Verified progress |
+| --- | --- |
+| CORE-01 | Implemented shared error types for invalid input, a missing task, semantic rejection, and infrastructure failures. Unit tests verify safe public messages and retained internal causes. [Error tests](backend/tests/unit/errors.test.js) |
+| CORE-02 | Implemented shared task field validation and Gregorian deadline utilities. Unit tests cover Unicode limits, strict request shapes, omitted and cleared fields, normalized tags, calendar boundaries, timezone midnight, and duration limits. [Task validator tests](backend/tests/unit/taskValidator.test.js) · [Date tests](backend/tests/unit/dateUtils.test.js) |
+
+On Node.js 24.14.1, the three focused suites passed all 27 tests. `npm --prefix backend test` reported 41 passed, 0 failed, 0 skipped, 0 cancelled, and 83 TODOs, including passing results for all 11 ANTLR smoke checks and three HTTP infrastructure checks. Helper integration, persistence checks, and application acceptance remain pending at Gates 2–6.
+
 ## Review and follow-up
 
 - Record a verification command or scenario, outcome, and supporting PR or run when completing each gate. Keep dependency versions, runnable setup steps, CI settings, and branch protection marked pending until verified.
