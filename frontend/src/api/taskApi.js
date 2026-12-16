@@ -5,25 +5,40 @@ import { axiosClient } from './axiosClient.js';
  * Send approved DTOs and criteria to the task routes.
  * Each method returns the Axios response promise with the REST envelope in data.
  * Request failures reject with the original Axios error for the caller to handle.
- * The initialization shell leaves this adapter idle until the routes are implemented.
  */
 export const taskApi = {
-  /** @param {{status?: string, priority?: string}} [criteria] Approved filter values. */
+  /**
+   * List tasks with optional approved status and priority criteria.
+   * Bypass the browser cache so a post-mutation refresh gets its own list read.
+   * @param {{status?: string, priority?: string}} [criteria] Approved filter values.
+   * @returns {Promise<import('axios').AxiosResponse>} Full or filtered list envelope.
+   */
   list(criteria) {
-    return axiosClient.get('/tasks', { params: criteria });
+    return axiosClient.get('/tasks', {
+      params: criteria,
+      adapter: 'fetch',
+      fetchOptions: { cache: 'no-store' },
+    });
   },
 
-  /** @param {number} id Validated positive safe-integer task ID. */
+  /**
+   * Retrieve a task by public ID.
+   * @param {number} id Positive safe-integer task ID.
+   */
   get(id) {
     return axiosClient.get('/tasks/' + id);
   },
 
-  /** @param {{title: string, priority?: string, dueDate?: string | null, tags?: string[]}} task Create body. */
+  /**
+   * Create a task from the approved create body.
+   * @param {{title: string, priority?: string, dueDate?: string | null, tags?: string[]}} task Create body.
+   */
   create(task) {
     return axiosClient.post('/tasks', task);
   },
 
   /**
+   * Patch the supplied task fields, including status when provided.
    * @param {number} id Validated positive safe-integer task ID.
    * @param {{title?: string, priority?: string, status?: string, dueDate?: string | null, tags?: string[]}} patch Nonempty changes.
    */
@@ -31,7 +46,10 @@ export const taskApi = {
     return axiosClient.patch('/tasks/' + id, patch);
   },
 
-  /** @param {number} id Validated positive safe-integer task ID. */
+  /**
+   * Delete a task by public ID.
+   * @param {number} id Positive safe-integer task ID.
+   */
   remove(id) {
     return axiosClient.delete('/tasks/' + id);
   },

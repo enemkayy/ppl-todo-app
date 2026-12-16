@@ -1,10 +1,7 @@
-/** Pending component. Show the raw AST produced by the server visitor. See docs/DSL_SPEC.md#raw-ast-and-normalization. */
+/** Display the raw AST returned by the visitor (docs/DSL_SPEC.md). */
 
-/**
- * The viewer will receive the raw AST when that stage completed.
- * @returns {import('react').ReactElement} Initialization placeholder.
- */
-export default function ASTViewer() {
-  // TODO(Gate 5): Render field values and ordered modifiers without normalizing them in the browser.
-  return <p>AST display is pending.</p>;
+/** Format the server's AST as readable JSON when it is available. */
+export default function ASTViewer({ ast }) {
+  if (ast === null) return <p className="artifact-unavailable">AST unavailable.</p>;
+  return <pre className="analysis-code">{JSON.stringify(ast, null, 2)}</pre>;
 }

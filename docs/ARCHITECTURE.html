@@ -148,7 +148,7 @@
   </div>
   <header class="hero">
     <div class="wrap">
-      <p class="status">Approved design · CORE-01 through CORE-10 implemented</p>
+      <p class="status">Approved design · CORE-01 through CORE-14 implemented</p>
       <h1>System architecture</h1>
       <p>One browser interface and one REST API serve two ways of managing the same persistent task list.</p>
     </div>
@@ -272,13 +272,14 @@
       <div class="paths">
         <article class="card surface">
           <h3>Collection and active view</h3>
-          <p>The full collection supplies overview counts and progress. The shared GUI and TaskLang view applies the active status and priority criteria before grouping and pagination, preserving task order. A selected task bypasses grouping and pagination.</p>
-          <p>The REST adapters and TaskLang keep their approved contracts and supply complete or complete matching results. Page navigation and Completed disclosure use those results locally, with zero extra requests or writes.</p>
+          <p>The full collection supplies overview counts and progress. The dashboard supplies the calendar date in <code>Asia/Ho_Chi_Minh</code>. The shared view applies status and priority before grouping and pagination, preserving task order. A selected task bypasses grouping and pagination.</p>
+          <p>The REST adapters and TaskLang supply the full collection or complete matching results. Task-list GET bypasses the browser cache so a post-mutation refresh gets its own response. TaskLang filter uses the returned criteria and results. Page navigation and Completed disclosure use available results locally, with zero requests or writes.</p>
         </article>
         <article class="card surface">
           <h3>Shared presentation state</h3>
           <p>Khôi owns independent Pending and Completed page positions, up to 10 tasks per page, and the Completed disclosure. All starts with Completed collapsed. Toggling preserves its page. Completed-only shows results directly.</p>
-          <p>Shared view transitions reset presentation state and clamp pages when result counts decrease. Successful GUI and TaskLang mutations return to All and refresh the full collection. Ignore stale responses and retry failed list reads independently of successful mutations. Analyze affects only the console and viewers.</p>
+          <p><code>useTasks</code> owns view transitions, page clamping, and stale-list retry. Read ordering and presentation revisions protect newer results and user actions. Successful mutations reset to All and refresh the full collection.</p>
+          <p><code>useDSL</code> owns raw input, pending feedback, and viewers. Editing creates a new input revision. That invalidates old feedback and artifacts while successful in-flight mutations still reset and refresh the task view.</p>
           <p>See the <a href="ARCHITECTURE.md#frontend-state">canonical frontend architecture</a> and <a href="../DESIGN.md#task-view-and-feedback">task view design</a> for integration and interaction details.</p>
         </article>
       </div>
@@ -317,11 +318,11 @@
 
     <section id="layout" aria-labelledby="layout-title">
       <h2 id="layout-title">Repository status</h2>
-      <p class="intro">The frontend runs a React shell. The backend serves process liveness, task REST routes, and TaskLang Analyze and Execute.</p>
+      <p class="intro">The React core dashboard displays the real task list, TaskLang console, and analysis viewers. The backend serves process liveness, task REST routes, and TaskLang Analyze and Execute.</p>
       <div class="paths">
         <article class="card surface">
           <h3>Frontend and backend</h3>
-          <p><code>App.jsx</code> owns the header, footer, and main layout. <code>src/pages/DashboardPage.jsx</code> composes the overview, console, and task list and will coordinate their shared task and DSL state.</p>
+          <p><code>App.jsx</code> owns the header, footer, and main layout. <code>DashboardPage.jsx</code> composes the overview heading, console, and task list and connects their shared hooks. The supplementary component contracts remain the integration points for the forms, overview, toolbar, guide, and task actions.</p>
           <p><code>backend/</code> includes shared errors, task validation, and calendar utilities, the Task and Counter models and repositories, and all seven Task Service operations. Lists and matching filter results use ascending public ID.</p>
           <p><code>connectDatabase(uri)</code> verifies the unique task ID index and initializes or validates the counter before returning. The server then builds one Task Service for task and DSL requests and binds to localhost. Shutdown drains HTTP responses before closing MongoDB.</p>
           <p><code>createApp</code> takes explicit HTTP settings, the shared Task Service, and an optional clock. Analyze receives only a task lookup for database access.</p>
@@ -331,7 +332,8 @@
           <p>Frontend lint and build, backend tests, and ANTLR generation consistency passed on the hosted initialization PR and post-merge build. <a href="../TASKS.md#initialization-infrastructure">Initialization CI evidence</a></p>
           <p>Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. <a href="../TASKS.md#tasklang-engine">Gate 2 evidence</a></p>
           <p>Gate 3 passed against local MongoDB. The dedicated MongoDB CI job remains pending. <a href="../TASKS.md#task-service-and-persistence">Gate 3 evidence</a> · <a href="../README.md#mongodb-persistence-tests">Test commands</a></p>
-          <p>Gate 4 passed application scenarios E01–E09, including a restart of the real server entry point. Browser acceptance is pending for Gate 5. <a href="../TASKS.md#rest-and-dsl-integration">Gate 4 evidence</a></p>
+          <p>Gate 4 passed application scenarios E01–E09, including a restart of the real server entry point. Hosted CI passed on <a href="https://github.com/enemkayy/ppl-todo-app/actions/runs/49876678181">PR #8</a> and on <a href="https://github.com/enemkayy/ppl-todo-app/actions/runs/49877534420">the merge commit</a>. <a href="../TASKS.md#rest-and-dsl-integration">Gate 4 evidence</a></p>
+          <p>CORE-11 through CORE-14 passed frontend lint and build, backend regressions, and a Chrome check with the production build, real Express routes, and isolated MongoDB. Independent CORE-15 verification, supplementary integration, and Gates 5–6 are pending. <a href="../TASKS.md#core-frontend">Core frontend evidence</a></p>
         </article>
       </div>
     </section>
@@ -339,7 +341,7 @@
 
   <footer>
     <div class="wrap">
-      <p>Derived from <a href="ARCHITECTURE.md">the canonical architecture</a> · foundation and initialization baseline 2026-12-15.</p>
+      <p>Derived from <a href="ARCHITECTURE.md">the canonical architecture</a>.</p>
       <p><a href="DSL_SPEC.md">TaskLang specification</a> · <a href="API_SPEC.md">REST contract</a> · <a href="../README.md">Project documentation</a></p>
     </div>
   </footer>

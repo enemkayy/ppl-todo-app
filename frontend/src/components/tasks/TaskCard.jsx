@@ -1,10 +1,32 @@
-/** Pending component. Present one task and its available actions. See DESIGN.md, docs/API_SPEC.md. */
+/** Present a real task DTO and a slot for supplementary row actions (DESIGN.md). */
+import { CheckCircle2, Circle } from 'lucide-react';
+import { formatDate } from '../../utils/formatDate.js';
 
 /**
- * The card will receive one task DTO and edit, delete, and toggle callbacks.
- * @returns {import('react').ReactElement} Initialization placeholder.
+ * @param {object} props Task DTO and optional rendered actions for this task.
+ * @returns {import('react').ReactElement} Accessible task metadata and any supplied actions.
  */
-export default function TaskCard() {
-  // TODO(Gate 5): Render completion and optional metadata from the DTO and request mutations through the parent.
-  return <p>Task card display is pending.</p>;
+export default function TaskCard({ task, actions }) {
+  const { id, title, status, priority, dueDate, tags } = task;
+  const completed = status === 'completed';
+  const StatusIcon = completed ? CheckCircle2 : Circle;
+
+  return (
+    <li className="task-card">
+      <StatusIcon size={19} className={completed ? 'task-done-icon' : 'task-pending-icon'} aria-hidden="true" />
+      <div className="task-description">
+        <div className="task-name">
+          <span className="task-id">#{id}</span>
+          <span className={completed ? 'completed-title' : undefined}>{title}</span>
+        </div>
+        <div className="task-metadata">
+          <span className="capitalize">{status}</span>
+          {dueDate && <span>Due <time dateTime={dueDate}>{formatDate(dueDate)}</time></span>}
+          {tags.map(tag => <span className="task-tag" key={tag}>#{tag}</span>)}
+        </div>
+      </div>
+      <span className={'priority priority-' + priority}>{priority}</span>
+      {actions}
+    </li>
+  );
 }

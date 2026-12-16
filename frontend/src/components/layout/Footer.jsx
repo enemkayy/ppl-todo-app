@@ -3,8 +3,8 @@
 /** @returns {import('react').ReactElement} Project attribution footer. */
 export default function Footer() {
   return (
-    <footer className="mx-auto max-w-4xl px-6 pb-8 text-sm text-slate-600">
-      Principles of Programming Languages · Powered by ANTLR
+    <footer className="site-footer">
+      Powered by ANTLR4 · Principles of Programming Languages Final Project
     </footer>
   );
 }
