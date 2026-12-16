@@ -6,11 +6,11 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. G
 
 | Milestone | Owner | Dependencies and evidence | Status |
 | --- | --- | --- | --- |
-| Core Demo Ready | Khôi | Gates 2–4 and the core frontend. Record a reproducible core-only baseline and verify all eight TaskLang commands, actual analysis artifacts, persistence, basic task display, and a clean local setup. Supplementary PRs follow their own integration dependencies. [Core Demo checklist](docs/plans/TEAM_ASSIGNMENT.md#core-demo-ready) | Pending |
+| Core Demo Ready | Khôi | Gates 2–4 and the core frontend. Record a reproducible core-only baseline and verify all eight TaskLang commands, actual analysis artifacts, persistence, basic task display with pagination and Completed disclosure, and a clean local setup. Supplementary PRs follow their own integration dependencies. [Core Demo checklist](docs/plans/TEAM_ASSIGNMENT.md#core-demo-ready) | Pending |
 | GUI task forms | Thái | Approved form interfaces, shared create and edit handlers, and the real API. Verify create, edit, validation, and feedback in the browser independently of the action menu. | Pending |
 | Dashboard and UX | Siêu | Approved overview, toolbar, and guide interfaces, shared task view state, and the real API for integration. Verify date, full-collection counts and progress, filters, and the guide. | Pending |
 | GUI task actions | Cao | Approved action interfaces, shared status and delete handlers, and the real API. Verify complete, reopen, and delete independently of the edit form. Verify the Edit action when the form is available. | Pending |
-| Full MVP Ready | Khôi with Thái, Siêu, and Cao | Core Demo, all supplementary GUI milestones, and the full Gate 5–6 and product acceptance checks. [Full MVP checklist](docs/plans/TEAM_ASSIGNMENT.md#full-mvp-ready) | Pending |
+| Full MVP Ready | Khôi with Thái, Siêu, and Cao | Core Demo, all supplementary GUI milestones, and the full Gate 5–6 and product acceptance checks. Khôi verifies pagination and Completed disclosure with the integrated GUI. [Full MVP checklist](docs/plans/TEAM_ASSIGNMENT.md#full-mvp-ready) | Pending |
 
 ## Dependency order and acceptance
 
@@ -31,6 +31,19 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. G
 - Local checks ran on Windows and Ubuntu. Database integration, the dedicated MongoDB CI job, and application acceptance remain pending. The initialization report is the historical record from before the hosted runs. [Initialization verification report](docs/verification/project-initialization.md)
 
 Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall acceptance for Gate 5. At Gate 5, Thái owns create and edit forms, Siêu owns the overview, filters, and guide, and Cao owns task action controls. Each contributor owns integration and testing for their feature. The [canonical task inventory](docs/plans/TEAM_ASSIGNMENT.md#task-inventory) maps individual tasks to owners.
+
+## Task list usability verification
+
+Khôi owns these additional pending checks. Use the core-only baseline for Core Demo checks through TaskLang and available core controls. Repeat the relevant checks with the integrated GUI, real APIs, and an isolated database for Gate 5 and Full MVP acceptance. Record actual browser, API request, and persistence evidence as applicable. [Task view design](DESIGN.md#task-view-and-feedback)
+
+| Area | Pending checks |
+| --- | --- |
+| Pagination boundaries | Use collections with 0, 1, 10, 11, 20, and 21 tasks, plus large Pending and Completed groups. Check independent page positions, accurate ranges and page counts, disabled Previous and Next at the boundaries, compact page numbers at scale, and hidden navigation for zero or one page. Traverse each unchanged result set and verify every task appears once in the existing order. |
+| Completed disclosure | Check that All starts collapsed with the matching completed count. Expand, paginate, collapse, and verify that expanding again restores the same Completed page. Check priority-only grouping, direct Completed-only access and actions, no section in Pending-only, and no toggle for zero completed matches. |
+| Views and statistics | Apply status and priority alone and together before pagination. Verify GUI filter changes and Return to All reset the applicable state. Verify DSL `list`, `filter`, and `show`, including direct display of a completed task outside the current page. Analyze must leave criteria, pages, disclosure, and the visible collection intact. Verify full-collection statistics across pages, filters, disclosure, and selected-task views, and retain the existing TaskLang grammar and command behavior. |
+| Mutations and refresh | Exercise create, edit, complete, reopen, and delete through the DSL for Core Demo and through both GUI and DSL for Full MVP. Check success resets to All with criteria cleared, both pages at 1, Completed collapsed, and counts recalculated after refresh. Verify clamping when results shrink, state preservation after mutation failure, independent feedback when a successful mutation is followed by a failed refresh, read-only retry with page recalculation, and stale-response protection for overlapping requests. Exercise loading, empty collection, empty filter, stale-list, and error states. |
+| Requests and persistence | Confirm page navigation and disclosure cause zero API requests and zero changes to tasks or counters. Confirm existing REST contracts and task and counter persistence behavior. |
+| Presentation and accessibility | Check keyboard access, labels, visible focus, current-page indication, expanded state, disabled boundary controls, narrow-screen layout, and preservation of the approved visual design. For Full MVP, verify compatibility with the toolbar, overview, create and edit forms, and task actions. |
 
 ## Shared backend foundation
 
