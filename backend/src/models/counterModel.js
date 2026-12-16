@@ -1,12 +1,20 @@
-/** Pending module. Define the one-document task ID sequence schema. See docs/ARCHITECTURE.md#storage-and-concurrency. */
-import { ImplementationPendingError } from '../utils/errors.js';
+/** Define the persisted task ID sequence (docs/ARCHITECTURE.md#storage-and-concurrency). */
+import { Schema } from 'mongoose';
+
+const counterSchema = new Schema({
+  _id: { type: String, required: true, enum: ['taskId'] },
+  sequence: {
+    type: Number,
+    required: true,
+    validate: value => Number.isSafeInteger(value) && value >= 0,
+  },
+}, { collection: 'counters', versionKey: false });
 
 /**
- * @param {import('mongoose').Connection} connection Explicit connection for model registration.
- * @returns {import('mongoose').Model} Model for the counters collection.
- * @throws {ImplementationPendingError} Until Gate 3 is implemented.
+ * Register or retrieve the counter model on the supplied connection.
+ * @param {import('mongoose').Connection} connection Connection that owns the model.
+ * @returns {import('mongoose').Model} Counter model for the counters collection.
  */
 export function createCounterModel(connection) {
-  // TODO(Gate 3): Define the taskId document and nonnegative safe-integer sequence.
-  throw new ImplementationPendingError('createCounterModel');
+  return connection.models.Counter ?? connection.model('Counter', counterSchema);
 }

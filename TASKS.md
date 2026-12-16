@@ -1,6 +1,6 @@
 # Todo++ implementation roadmap
 
-The owner approved the foundation design and contract defaults. Gate 1 passed. Gates 2–6 and all 52 planned application scenarios remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
+The owner approved the foundation design and contract defaults. Gates 1 and 3 passed. Gates 2 and 4–6 and all 52 planned application scenarios remain pending. Use evidence from actual runs to mark a gate complete. The [team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) defines task IDs, primary ownership, and integration responsibilities.
 
 ## Milestones and owners
 
@@ -18,7 +18,7 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. G
 | --- | --- | --- | --- |
 | 1. ANTLR 4.9.2 compatibility | Approved draft grammar | Confirm the lab tool and npm runtime are exactly 4.9.2. Generate JavaScript artifacts from the approved draft. In plain Node 24 ESM, import the lexer, parser, and visitor, fill tokens, parse through EOF, visit a valid command, and observe a lexical and a syntax diagnostic. Record versions and results. Escalate an evidenced incompatibility before proceeding with the pipeline or changing the pin. | **Passed** · [Gate 1 evidence](docs/verification/gate-1-antlr.md) |
 | 2. Language engine | Gate 1 | Implement the visitor, semantic validation, normalization, stage reporting, and interpreter dispatch. Use `node:test` with a stubbed Task Service and a frozen clock. Run valid, lexical, syntax, and semantic scenarios A01–D14, plus the boundary checks in the [DSL specification](docs/DSL_SPEC.md#planned-tests). Verify the interpreter uses the resolved `dueDate` and preserves clear and omitted fields. | Pending |
-| 3. Task service and persistence | Gate 1 | Implement shared validation, including the Unicode title rule in Mongoose, the unique index, and guarded counter allocation. In a dedicated test database, verify startup rejects a sequence below the highest task ID without altering data. Check concurrent creates, exhaustion, gaps after failed inserts, and restart persistence. Confirm invalid requests allocate no IDs. | Pending |
+| 3. Task service and persistence | Gate 1 | Implement shared validation, including the Unicode title rule in Mongoose, the unique index, and guarded counter allocation. In a dedicated test database, verify startup rejects a sequence below the highest task ID without altering data. Check concurrent creates, exhaustion, gaps after failed inserts, and restart persistence. Confirm invalid requests allocate no IDs. | **Passed** · [Persistence evidence](#task-service-and-persistence) |
 | 4. REST and DSL integration | Gates 2 and 3 | Wire the eight routes and run contract and integration tests, including E01–E09. Verify task and counter state, GUI/DSL parity, validation, partial analysis, database failures, and a zero-match write after a successful lookup. | Pending |
 | 5. Frontend and UI walkthrough | Gate 4 | Build the [approved UI](DESIGN.md). Verify real console artifacts, stale input handling, task and filter transitions, the shared list and overview, and separate feedback when a save succeeds but refresh fails. Run frontend lint and build. | Pending |
 | 6. CI and local demo | Gates 4 and 5 | Verify a clean checkout, lockfile installs, test and build commands, and GitHub Actions with a dedicated MongoDB service. Update the README with the verified steps. Run the [MVP acceptance checks](PRODUCT.md#mvp-acceptance) and record results before the demo. | Pending |
@@ -28,7 +28,7 @@ The owner approved the foundation design and contract defaults. Gate 1 passed. G
 - Project Foundation merged into `main` as `93de005`. [PR #1](https://github.com/enemkayy/ppl-todo-app/pull/1)
 - Project Initialization merged into `main` as `62bdc4d`. The React shell, Express liveness endpoint, ANTLR generator, package lockfiles, source and test scaffolds, CI workflow, and PR template are in place. [PR #2](https://github.com/enemkayy/ppl-todo-app/pull/2)
 - GitHub Actions reported success for **Frontend lint and build**, **Backend tests**, and **ANTLR generation consistency** on the initialization PR head `02b5e4d` and the push to `main` at `62bdc4d`. [PR #2 CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49572053726) · [Post-merge CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/49573648639)
-- Local checks ran on Windows and Ubuntu. Database integration, the dedicated MongoDB CI job, and application acceptance remain pending. The initialization report is the historical record from before the hosted runs. [Initialization verification report](docs/verification/project-initialization.md)
+- Local checks ran on Windows and Ubuntu. At initialization, database integration, the dedicated MongoDB CI job, and application acceptance were pending. The initialization report is the historical record from before the hosted runs. [Initialization verification report](docs/verification/project-initialization.md)
 
 Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall acceptance for Gate 5. At Gate 5, Thái owns create and edit forms, Siêu owns the overview, filters, and guide, and Cao owns task action controls. Each contributor owns integration and testing for their feature. The [canonical task inventory](docs/plans/TEAM_ASSIGNMENT.md#task-inventory) maps individual tasks to owners.
 
@@ -52,7 +52,18 @@ Khôi owns these additional pending checks. Use the core-only baseline for Core 
 | CORE-01 | Implemented shared error types for invalid input, a missing task, semantic rejection, and infrastructure failures. Unit tests verify safe public messages and retained internal causes. [Error tests](backend/tests/unit/errors.test.js) |
 | CORE-02 | Implemented shared task field validation and Gregorian deadline utilities. Unit tests cover Unicode limits, strict request shapes, omitted and cleared fields, normalized tags, calendar boundaries, timezone midnight, and duration limits. [Task validator tests](backend/tests/unit/taskValidator.test.js) · [Date tests](backend/tests/unit/dateUtils.test.js) |
 
-On Node.js 24.14.1, the three focused suites passed all 27 tests. `npm --prefix backend test` reported 41 passed, 0 failed, 0 skipped, 0 cancelled, and 83 TODOs, including passing results for all 11 ANTLR smoke checks and three HTTP infrastructure checks. Helper integration, persistence checks, and application acceptance remain pending at Gates 2–6.
+On Node.js 24.14.1, the three focused suites passed all 27 tests. `npm --prefix backend test` reported 41 passed, 0 failed, 0 skipped, 0 cancelled, and 83 TODOs, including passing results for all 11 ANTLR smoke checks and three HTTP infrastructure checks. At that milestone, helper integration, persistence checks, and application acceptance were pending.
+
+## Task service and persistence
+
+| Task | Verified progress |
+| --- | --- |
+| CORE-03 | Implemented connection readiness and cleanup, the Task and Counter models, unique index verification, atomic task writes, and guarded ID allocation. MongoDB checks verified concurrent initialization and creates, rejected readiness with unchanged documents, the final safe ID and exhaustion, ID gaps and non-reuse, and task and counter persistence after disconnect and reconnection. [MongoDB integration suite](backend/tests/integration/persistence.test.js) |
+| CORE-04 | Implemented create, list, lookup, update, status updates, deletion, and filtering through shared validation and repositories. Checks covered validation before allocation, no writes on invalid requests, normalized defaults and patches, nullable missing-task results, and safe infrastructure failures. [Task Service unit suite](backend/tests/unit/taskService.test.js) |
+
+On Windows with Node.js 24.14.1, npm 11.11.0, and local MongoDB 8.3.1, the focused suites passed 14 Task Service unit tests and 21 MongoDB integration tests. The full backend suite reported 55 passed, 21 skipped, 71 TODOs, 0 failed, and 0 cancelled with MongoDB checks disabled. With the dedicated test URI configured, it reported 76 passed, 0 skipped, 71 TODOs, 0 failed, and 0 cancelled. [Test commands and fixture isolation](README.md#mongodb-persistence-tests)
+
+The restart check covered a fresh MongoDB connection and fresh repositories and service instances. The production process restart case E06, the application-level concurrency case E07, task and DSL routes, startup composition, and the dedicated MongoDB CI job remain pending at their integration gates.
 
 ## Review and follow-up
 

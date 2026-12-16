@@ -1,12 +1,33 @@
-/** Pending module. Define the Mongoose task schema and its public ID index. See docs/ARCHITECTURE.md#storage-and-concurrency and docs/API_SPEC.md#task-dto-and-requests. */
-import { ImplementationPendingError } from '../utils/errors.js';
+/** Define stored tasks and their public ID index (docs/ARCHITECTURE.md#storage-and-concurrency). */
+import { Schema } from 'mongoose';
+import { validateDueDate, validateTags, validateTaskId, validateTitle } from '../validators/taskValidator.js';
+
+const taskSchema = new Schema({
+  id: {
+    type: Number,
+    required: true,
+    immutable: true,
+    validate: value => validateTaskId(value) === value,
+  },
+  title: {
+    type: String,
+    required: true,
+    trim: true,
+    validate: value => validateTitle(value) === value,
+  },
+  status: { type: String, required: true, enum: ['pending', 'completed'], default: 'pending' },
+  priority: { type: String, required: true, enum: ['low', 'medium', 'high'], default: 'medium' },
+  dueDate: { type: String, default: null, validate: value => validateDueDate(value) === value },
+  tags: { type: [String], required: true, default: [], set: validateTags },
+}, { collection: 'tasks', timestamps: true, versionKey: false });
+
+taskSchema.index({ id: 1 }, { unique: true });
 
 /**
- * @param {import('mongoose').Connection} connection Explicit connection for model registration.
- * @returns {import('mongoose').Model} Model for the tasks collection.
- * @throws {ImplementationPendingError} Until Gate 3 is implemented.
+ * Register or retrieve the task model on the supplied connection.
+ * @param {import('mongoose').Connection} connection Connection that owns the model.
+ * @returns {import('mongoose').Model} Task model for the tasks collection.
  */
 export function createTaskModel(connection) {
-  // TODO(Gate 3): Define the unique public ID index, enable timestamps and apply the shared Unicode title rule.
-  throw new ImplementationPendingError('createTaskModel');
+  return connection.models.Task ?? connection.model('Task', taskSchema);
 }
