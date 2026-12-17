@@ -6,7 +6,7 @@ The owner approved the foundation design and contract defaults. Gates 1–4 pass
 
 | Milestone | Owner | Dependencies and evidence | Status |
 | --- | --- | --- | --- |
-| Core Demo Ready | Khôi | Gates 2–4 and the core frontend. Record a reproducible core-only baseline and verify all eight TaskLang commands, actual analysis artifacts, persistence, basic task display with pagination and Completed disclosure, and a clean local setup. Supplementary PRs follow their own integration dependencies. [Core Demo checklist](docs/plans/TEAM_ASSIGNMENT.md#core-demo-ready) | Pending |
+| Core Demo Ready | Khôi | Gates 2–4 and the core frontend. Record a reproducible core-only baseline and verify all eight TaskLang commands, actual analysis artifacts, persistence, basic task display with pagination and Completed disclosure, and a clean local setup. Supplementary PRs follow their own integration dependencies. [Core Demo checklist](docs/plans/TEAM_ASSIGNMENT.md#core-demo-ready) | **Accepted** · CORE-15 local verification passed and independent focused follow-up returned **PASS**. [Evidence](docs/verification/core-demo/README.md) |
 | GUI task forms | Thái | Approved form interfaces, shared create and edit handlers, and the real API. Verify create, edit, validation, and feedback in the browser independently of the action menu. | Pending |
 | Dashboard and UX | Siêu | Approved overview, toolbar, and guide interfaces, shared task view state, and the real API for integration. Verify date, full-collection counts and progress, filters, and the guide. | Pending |
 | GUI task actions | Cao | Approved action interfaces, shared status and delete handlers, and the real API. Verify complete, reopen, and delete independently of the edit form. Verify the Edit action when the form is available. | Pending |
@@ -34,9 +34,9 @@ Khôi owns Gates 1–4 and 6, and owns core frontend delivery and overall accept
 
 ## Task list usability verification
 
-Khôi owns these acceptance checks. The core frontend verification below records local implementation evidence. Repeat the checks independently on the recorded core-only baseline for CORE-15, and with the integrated GUI for Gate 5 and Full MVP acceptance. [Core frontend evidence](#core-frontend) · [Task view design](DESIGN.md#task-view-and-feedback)
+Khôi owns these acceptance checks. The core-only replay passed for CORE-15. Repeat the applicable checks with the integrated GUI for Gate 5 and Full MVP acceptance. [Core Demo evidence](docs/verification/core-demo/README.md#acceptance-results) · [Task view design](DESIGN.md#task-view-and-feedback)
 
-| Area | Pending checks |
+| Area | Verification checks |
 | --- | --- |
 | Pagination boundaries | Use collections with 0, 1, 10, 11, 20, and 21 tasks, plus large Pending and Completed groups. Check independent page positions, accurate ranges and page counts, disabled Previous and Next at the boundaries, compact page numbers at scale, and hidden navigation for zero or one page. Traverse each unchanged result set and verify every task appears once in the existing order. |
 | Completed disclosure | Check that All starts collapsed with the matching completed count. Expand, paginate, collapse, and verify that expanding again restores the same Completed page. Check priority-only grouping, direct Completed-only access and actions, no section in Pending-only, and no toggle for zero completed matches. |
@@ -118,7 +118,7 @@ Local verification used Windows, Node.js 24.14.1, npm 11.11.0 and MongoDB 8.3.1.
 | `npm.cmd --prefix backend test` (`MONGODB_URI` unset) | 146 | 0 | 38 | 0 | 0 |
 | `npm.cmd --prefix backend test` (MongoDB enabled) | 184 | 0 | 0 | 0 | 0 |
 
-`npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run build` and `git diff --check` passed at this milestone. E04 and E05 used the Task REST API for the GUI path. The core frontend section records later browser evidence. Supplementary GUI integration, Core Demo, Full MVP, Gates 5–6, and the dedicated MongoDB CI job remain pending.
+`npm.cmd --prefix frontend run lint`, `npm.cmd --prefix frontend run build` and `git diff --check` passed at this milestone. E04 and E05 used Task REST for parity with TaskLang. Their full browser GUI workflows, supplementary GUI integration, Full MVP, Gates 5–6, and the dedicated MongoDB CI job remain pending. [Later Core Demo evidence](docs/verification/core-demo/README.md)
 
 ### Independent review follow-up
 
@@ -165,7 +165,7 @@ The Chrome 159 check served the Vite production build with the real Express app 
 | Controlled failures and races | Injected a semantic lookup failure to verify a failed stage with no semantic result. Controlled response timing and list failures to verify independent mutation success, read-only retry, page clamping, out-of-order response handling, duplicate submission prevention, and input revision suppression after restoring the original command. A delayed real mutation still reset and refreshed the list when its output became stale. |
 | Layout | Inspected desktop and 360px browser captures. Verified visible focus, accessible labels, current-page and expanded state, and no horizontal document overflow in the narrow view. |
 
-CORE-15 remains pending. It calls for independent verification from a clean core-only checkout, including reproducible setup, the formal browser walkthrough, and persistence after reload and backend restart. Thái owns form integration, Siêu owns the overview, toolbar and full guide, and Cao owns the row actions and confirmation. Retest the shared transitions through their finished controls for Gate 5 and Full MVP acceptance. Gate 6 includes clean setup, CI and demo acceptance. [Team acceptance and ownership](docs/plans/TEAM_ASSIGNMENT.md#testing-and-acceptance)
+CORE-15 passed local verification on the recorded core-only PR #9 merge. The clean setup, browser regressions, and real Vite and backend restart are recorded in the Core Demo evidence. Independent focused follow-up returned **PASS** and confirmed the backend cleanup finding was resolved. Khôi accepted CORE-15 and the task card presentation refinement and authorized publication. Thái owns form integration, Siêu owns the overview, toolbar and full guide, and Cao owns the row actions and confirmation. Retest the shared transitions through their finished controls for Gate 5 and Full MVP acceptance. Gate 6 includes clean setup, CI and demo acceptance. [Core Demo evidence](docs/verification/core-demo/README.md) · [Team acceptance and ownership](docs/plans/TEAM_ASSIGNMENT.md#testing-and-acceptance)
 
 ### Independent review follow-up
 

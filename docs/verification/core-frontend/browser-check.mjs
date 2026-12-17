@@ -1,16 +1,15 @@
 /** Exercise the built frontend in Chromium with a guarded MongoDB fixture (DESIGN.md). */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../../../backend/src/app.js';
 import { mongoTest } from '../../../backend/tests/fixtures/mongoHttp.js';
 import { formatDate, getToday } from '../../../frontend/src/utils/formatDate.js';
+import { browser, waitFor } from './browser.mjs';
 
 const dist = fileURLToPath(new URL('../../../frontend/dist', import.meta.url));
 const artifacts = resolve(process.env.TODOPP_BROWSER_ARTIFACTS || join(dist, 'browser-evidence'));
@@ -24,101 +23,6 @@ assert.equal(process.env.MONGODB_URI, 'mongodb://127.0.0.1:27017/todopp_test');
 assert.ok(binary, 'Set TODOPP_CHROME to a Chrome or Chromium executable.');
 await access(join(dist, 'index.html'));
 await mkdir(artifacts, { recursive: true });
-
-/** Wait for browser state or fixture traffic. */
-async function waitFor(check, label) {
-  for (let attempts = 0; attempts < 250; attempts++) {
-    const result = await check();
-    if (result) return result;
-    await delay(30);
-  }
-  throw Error('Timed out: ' + label);
-}
-
-/** Start a temporary Chrome profile and connect to DevTools. */
-async function browser(fixture) {
-  const tempRoot = resolve(tmpdir());
-  const profile = await mkdtemp(join(tempRoot, 'todopp-browser-'));
-  const child = spawn(binary, ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0',
-    '--remote-debugging-address=127.0.0.1', '--user-data-dir=' + profile, 'about:blank'],
-  { windowsHide: true, stdio: 'ignore' });
-  const exited = once(child, 'close');
-  const launchFailed = once(child, 'error').then(([error]) => {
-    throw new Error('Could not launch TODOPP_CHROME.', { cause: error });
-  });
-  void exited.catch(() => {});
-  let socket;
-  fixture.defer(async () => {
-    if (socket?.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-      await Promise.race([exited, delay(2000)]);
-      socket.close();
-    }
-    if (child.pid && child.exitCode === null && child.signalCode === null) child.kill();
-    if (child.pid) await exited;
-    assert.equal(dirname(resolve(profile)), tempRoot);
-    assert.match(basename(profile), /^todopp-browser-[a-zA-Z0-9]+$/);
-    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-  });
-  const port = await Promise.race([launchFailed, waitFor(async () => {
-    try { return Number((await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split(/\r?\n/)[0]); }
-    catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }, 'DevTools port')]);
-  const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
-  socket = new WebSocket(targets.find(t => t.type === 'page').webSocketDebuggerUrl);
-  await once(socket, 'open');
-  const waiting = new Map();
-  const requests = [];
-  const exceptions = [];
-  let nextId = 0;
-  socket.addEventListener('message', ({ data }) => {
-    const event = JSON.parse(data);
-    if (event.method === 'Network.requestWillBeSent') requests.push(event.params.request);
-    if (event.method === 'Runtime.exceptionThrown') exceptions.push(event.params.exceptionDetails);
-    const pending = waiting.get(event.id);
-    if (event.error) pending?.reject(Error(JSON.stringify(event.error)));
-    else pending?.resolve(event.result);
-  });
-
-  /** Exchange one command with Chrome. */
-  async function send(method, params = {}) {
-    const id = ++nextId;
-    const pending = Promise.withResolvers();
-    waiting.set(id, pending);
-    const timer = setTimeout(() => pending.reject(Error('CDP timeout: ' + method)), 8000);
-    try {
-      socket.send(JSON.stringify({ id, method, params }));
-      return await pending.promise;
-    } finally { clearTimeout(timer); waiting.delete(id); }
-  }
-
-  /** Evaluate a check inside the rendered browser. */
-  async function js(expression) {
-    const reply = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-    if (reply.exceptionDetails) throw Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
-    return reply.result.value;
-  }
-
-  /** Send a genuine keyboard press. */
-  async function key(value, code, windowsVirtualKeyCode) {
-    const input = { key: value, code, windowsVirtualKeyCode };
-    const text = value === 'Enter' ? '\r' : value === ' ' ? ' ' : undefined;
-    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...input, text, unmodifiedText: text, nativeVirtualKeyCode: windowsVirtualKeyCode });
-    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...input });
-  }
-
-  /** Save a PNG of the current viewport. */
-  async function screenshot(name) {
-    await js('document.fonts.ready.then(() => true)');
-    const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(artifacts, name + '.png'), Buffer.from(data, 'base64'));
-  }
-
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Network.enable');
-  return { send, js, key, screenshot, requests, exceptions };
-}
 
 /** Serve Vite output and the real app with explicit one-shot HTTP gates. */
 async function fixtureServer(fixture, taskService) {
@@ -179,7 +83,7 @@ const bindings = '(function(){const root=document.querySelector("#root");const k
 mongoTest('TaskLang paste regression', async (_t, fixture) => {
   const { service } = await fixture.open();
   const host = await fixtureServer(fixture, service);
-  const chrome = await browser(fixture);
+  const chrome = await browser(fixture, { binary, artifacts });
   const { js, key, send } = chrome;
   const input = 'document.querySelector("#tasklang-command")';
   const feedback = 'document.querySelector("#command-feedback")';
@@ -263,7 +167,7 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
     /** Inject a semantic infrastructure failure when requested. */
     getTaskById(id) { if (failLookup) throw Error('Injected semantic lookup failure'); return service.getTaskById(id); },
   });
-  const chrome = await browser(fixture);
+  const chrome = await browser(fixture, { binary, artifacts });
   const { js, send, key, screenshot } = chrome;
   const q = JSON.stringify;
   const markup = selector => 'document.querySelector(' + q(selector) + ')';
@@ -289,6 +193,16 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
 
   /** Run a command using controls in the built application. */
   async function run(command, action, message) { await enter(command); await press(action); await feedback(message); }
+
+  /** Check the shared reset after a successful command and its list refresh. */
+  async function allAtStart() {
+    await idle();
+    assert.equal(await view('viewKind'), 'all');
+    assert.deepEqual(await view('criteria'), {});
+    assert.equal(await view('groups.pending.page'), 1);
+    assert.equal(await view('groups.completed.page'), 1);
+    assert.equal(await view('completedExpanded'), false);
+  }
 
   /** Check range, page count, boundary controls, and current-page indication. */
   async function page(group, label, number, count) {
@@ -367,12 +281,11 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   await run('show 1', 'Execute', 'Found task #1.');
   assert.deepEqual(await ids(selected), [1]);
   await run('edit 1 "Prepare PPL" no due no tags', 'Execute', 'Updated task #1.');
-  await idle();
-  assert.equal(await view('viewKind'), 'all');
+  await allAtStart();
   assert.equal(await js('Boolean(document.querySelector(".task-card time"))'), false);
+  await run('filter pending @high', 'Execute', 'Found 1 task.');
   await run('done 1', 'Execute', 'Completed task #1.');
-  await idle();
-  assert.equal(await view('completedExpanded'), false);
+  await allAtStart();
   await run('filter completed @high', 'Execute', 'Found 1 task.');
   assert.deepEqual(await view('criteria'), { status: 'completed', priority: 'high' });
   assert.equal(await js('getComputedStyle(document.querySelector(".completed-title")).textDecorationLine'), 'line-through');
@@ -384,11 +297,13 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   assert.equal(await view('viewKind'), 'selected');
   assert.equal(await js('Boolean(document.querySelector(".task-pagination"))'), false);
   await press('Return to All');
-  assert.equal(await view('viewKind'), 'all');
+  await allAtStart();
+  await run('filter completed', 'Execute', 'Found 1 task.');
   await run('reopen 1', 'Execute', 'Reopened task #1.');
-  await idle();
+  await allAtStart();
+  await run('show 1', 'Execute', 'Found task #1.');
   await run('remove 1', 'Execute', 'Removed task #1.');
-  await idle();
+  await allAtStart();
   assert.equal((await fixture.snapshot()).tasks.length, 0);
   console.log('Verified all eight TaskLang commands, actual task metadata, Return to All, selected and Completed-only views, and live resets.');
 
@@ -431,12 +346,16 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   await js('document.querySelector("#completed-toggle").focus()');
   await key('Enter', 'Enter', 13);
   assert.equal(await view('completedExpanded'), true);
+  assert.equal(await js('document.activeElement.getAttribute("aria-expanded")'), 'true');
+  assert.equal(await js('document.activeElement.getAttribute("aria-controls")'), 'completed-tasks');
   assert.equal(await js('document.activeElement.id'), 'completed-toggle');
   assert.equal(await js('document.activeElement.matches(":focus-visible")'), true);
   assert.equal(await js('getComputedStyle(document.activeElement).outlineStyle'), 'solid');
   await key(' ', 'Space', 32);
   assert.equal(await view('completedExpanded'), false);
+  assert.equal(await js('document.activeElement.getAttribute("aria-expanded")'), 'false');
   assert.equal(await js('document.querySelector("#completed-tasks").hidden'), true);
+  assert.equal(await js('document.querySelector("#completed-tasks").childElementCount'), 0);
   await key('Enter', 'Enter', 13);
   await js('document.querySelector(' + q('button[aria-label="Pending page 2"]') + ').focus()');
   await key('Enter', 'Enter', 13);
@@ -481,9 +400,11 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   await run('show ' + target, 'Execute', 'Found task #' + target + '.');
   assert.deepEqual(await ids(selected), [target]);
   assert.deepEqual(await view('counts'), { total: 242, pending: 121, completed: 121 });
-  await view('onFiltersChange({status:"pending",priority:"low"})');
+  await run('filter pending @low', 'Execute', 'Found 40 tasks.');
   assert.deepEqual(await view('criteria'), { status: 'pending', priority: 'low' });
   assert.equal(await view('groups.pending.count'), 40);
+  await page(pending, 'Pending', 1, 40);
+  assert.deepEqual(await ids(pending), pendingIds.filter((_id, index) => (index + 1) % 3 === 0).slice(0, 10));
   assert.equal(await js('Boolean(document.querySelector("#completed-toggle"))'), false);
   await view('onFiltersChange({priority:"high"})');
   assert.deepEqual(await view('criteria'), { priority: 'high' });
@@ -540,14 +461,9 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   await enter('show 1');
   await enter('add "Stale output still saved"');
   delayedWrite.release();
-  await idle();
+  await allAtStart();
   assert.equal(await read('.command-feedback'), '');
   assert.deepEqual(host.traffic.slice(writeStart), ['GET ' + list]);
-  assert.deepEqual(await view('criteria'), {});
-  assert.equal(await view('viewKind'), 'all');
-  assert.equal(await view('groups.pending.page'), 1);
-  assert.equal(await view('groups.completed.page'), 1);
-  assert.equal(await view('completedExpanded'), false);
   assert.equal((await fixture.snapshot()).tasks.at(-1).title, 'Stale output still saved');
   console.log('Verified duplicate submission prevention, restored input revisions, later task presentation, and refresh after a stale in-flight mutation.');
 

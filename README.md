@@ -6,7 +6,7 @@
 
 ## Project status
 
-Gates 1–4 passed locally, including all 43 TaskLang language scenarios and application scenarios E01–E09. CORE-11 through CORE-14 deliver the real task list, pagination and Completed disclosure, Analyze and Execute, and shared task and console state. Frontend lint, build, and a Chrome walkthrough against isolated MongoDB passed. The default backend regression passed 147 tests with 41 MongoDB cases skipped. All 188 passed against the dedicated test URI. CORE-15 independent Core Demo verification, supplementary GUI integration, and Gates 5–6 remain pending. [Core frontend evidence](TASKS.md#core-frontend)
+Gates 1–4 passed locally. Khôi accepted CORE-15 and the task card presentation refinement after the independent focused follow-up returned **PASS**. Local verification covered the clean core-only setup, Chrome walkthrough, pagination, Completed disclosure, and persistence after a browser reload and backend restart. The default backend suite passed 147 tests with 41 MongoDB cases skipped. All 188 passed against the dedicated test URI. Supplementary GUI integration, dedicated MongoDB CI, and Gates 5–6 remain pending. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md)
 
 ## Prerequisites
 
@@ -111,5 +111,6 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | [TaskLang specification](docs/DSL_SPEC.md) | Commands, grammar, semantics, and planned language tests |
 | [API specification](docs/API_SPEC.md) | REST request, response, and error contracts |
 | [Roadmap](TASKS.md) | Implementation gates and pending verification |
+| [Core Demo verification](docs/verification/core-demo/README.md) | Core-only baseline, acceptance evidence, and demo walkthrough |
 | [Team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) | Contributor tasks, file ownership, and approved frontend integration contracts |
 | [Shared contributor instructions](AGENTS.md) | Development, testing, and pull request workflow |
