@@ -45,4 +45,4 @@ Both backend runs reported zero failures, cancellations, and TODOs.
 
 ## Independent follow-up and publication
 
-The independent static and focused logic review returned **PASS** and resolved both findings. The owner authorized publication of the reviewed branch as a pull request. The browser and MongoDB results above come from local implementation checks. Hosted CI tracks frontend lint and build, the default backend suite, and ANTLR generation consistency on the PR head. CORE-15, supplementary GUI acceptance, dedicated MongoDB CI, and Gates 5–6 remain pending.
+The independent static and focused logic review returned **PASS** and resolved both findings. The owner authorized publication of the reviewed branch as a pull request. The browser and MongoDB results above come from local implementation checks. See the CORE-15 record for the clean-baseline replay, the PR and post-merge CI runs, and the separate verification of persistence after a real process restart. Supplementary GUI acceptance, dedicated MongoDB CI, and Gates 5–6 remain pending. [Core Demo verification](../core-demo/README.md)

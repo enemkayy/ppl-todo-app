@@ -1,5 +1,5 @@
 /** Present a real task DTO and a slot for supplementary row actions (DESIGN.md). */
-import { CheckCircle2, Circle } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Circle } from 'lucide-react';
 import { formatDate } from '../../utils/formatDate.js';
 
 /**
@@ -21,7 +21,12 @@ export default function TaskCard({ task, actions }) {
         </div>
         <div className="task-metadata">
           <span className="capitalize">{status}</span>
-          {dueDate && <span>Due <time dateTime={dueDate}>{formatDate(dueDate)}</time></span>}
+          {dueDate && (
+            <span className="task-deadline">
+              <CalendarDays size={14} aria-hidden="true" />
+              <span>Due <time dateTime={dueDate}>{formatDate(dueDate)}</time></span>
+            </span>
+          )}
           {tags.map(tag => <span className="task-tag" key={tag}>#{tag}</span>)}
         </div>
       </div>

@@ -235,15 +235,25 @@ code, pre, .command-input, .token-table { font-family: var(--font-mono); }
 
 .task-metadata {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: .12rem .65rem;
-  margin-top: .15rem;
+  gap: .3rem .5rem;
+  margin-top: .25rem;
   color: var(--muted);
   font-size: .75rem;
 }
 
-.task-tag { color: #544485; }
+.task-deadline { display: inline-flex; align-items: center; gap: .3rem; }
+.task-deadline svg { flex: none; }
+.task-tag {
+  min-width: 0;
+  max-width: 100%;
+  padding: .1rem .4rem;
+  border-radius: .375rem;
+  background: #eeebfa;
+  color: #544485;
+  font-weight: 550;
+}
 .priority { padding: .14rem .55rem; border-radius: 2rem; font-size: .75rem; font-weight: 650; text-transform: capitalize; }
 .priority-high { color: #882f30; background: #fce8e7; }
 .priority-medium { color: #725216; background: #fff0c6; }

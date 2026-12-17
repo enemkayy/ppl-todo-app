@@ -333,7 +333,7 @@
           <p>Gate 2 passed all 43 language scenarios and the additional engine boundary checks using an isolated Task Service double and frozen clocks. <a href="../TASKS.md#tasklang-engine">Gate 2 evidence</a></p>
           <p>Gate 3 passed against local MongoDB. The dedicated MongoDB CI job remains pending. <a href="../TASKS.md#task-service-and-persistence">Gate 3 evidence</a> · <a href="../README.md#mongodb-persistence-tests">Test commands</a></p>
           <p>Gate 4 passed application scenarios E01–E09, including a restart of the real server entry point. Hosted CI passed on <a href="https://github.com/enemkayy/ppl-todo-app/actions/runs/49876678181">PR #8</a> and on <a href="https://github.com/enemkayy/ppl-todo-app/actions/runs/49877534420">the merge commit</a>. <a href="../TASKS.md#rest-and-dsl-integration">Gate 4 evidence</a></p>
-          <p>CORE-11 through CORE-14 passed frontend lint and build, backend regressions, and a Chrome check with the production build, real Express routes, and isolated MongoDB. Independent CORE-15 verification, supplementary integration, and Gates 5–6 are pending. <a href="../TASKS.md#core-frontend">Core frontend evidence</a></p>
+          <p>CORE-15 passed local verification from the core-only baseline. The production-build browser regression and separate Vite and backend restart walkthrough used real Express routes and isolated MongoDB. The independent focused follow-up passed and Khôi accepted CORE-15 and the task card refinement. Supplementary integration and Gates 5–6 remain pending. <a href="verification/core-demo/README.md">Core Demo evidence</a></p>
         </article>
       </div>
     </section>
