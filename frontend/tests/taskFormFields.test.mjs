@@ -4,7 +4,7 @@ import test from 'node:test';
 import { validateCalendarDate } from '../../backend/src/utils/dateUtils.js';
 import { validateTags, validateTaskFields, validateTitle } from '../../backend/src/validators/taskValidator.js';
 import {
-  buildCreateFields, buildEditPatch, createDraft, parseTags, serverErrorField, validateDraft,
+  applyTitleEdit, buildCreateFields, buildEditPatch, createDraft, findTitleHistoryIndex, parseTags, serverErrorField, titleControlValue, validateDraft,
 } from '../src/components/tasks/taskFormFields.js';
 
 const storedTask = {
@@ -22,6 +22,14 @@ function backendResult(validate, input) {
   }
 }
 
+/** Apply an insertion or selection replacement as reported by a native textarea. */
+function insertTitleText(title, start, end, data, inputType = 'insertText') {
+  const displayed = titleControlValue(title);
+  const inserted = titleControlValue(data);
+  return applyTitleEdit(title, displayed.slice(0, start) + inserted + displayed.slice(end),
+    { start, end, caret: start + inserted.length, inputType, data });
+}
+
 test('starts create sessions from the approved defaults', () => {
   assert.deepEqual(createDraft(null), { title: '', priority: 'medium', dueDate: '', tags: '' });
 });
@@ -30,6 +38,63 @@ test('starts edit sessions from the existing task values', () => {
   assert.deepEqual(createDraft(storedTask), { title: 'Study PPL', priority: 'high', dueDate: '2027-01-20', tags: 'school ppl' });
   assert.deepEqual(createDraft({ ...storedTask, dueDate: null, tags: [] }),
     { title: 'Study PPL', priority: 'high', dueDate: '', tags: '' });
+});
+
+test('preserves existing line endings around edits to a title', () => {
+  const title = '😀 first\r\nSecond\nThird\rFourth';
+  const displayed = '😀 first\nSecond\nThird\nFourth';
+  assert.equal(titleControlValue(title), displayed);
+  assert.equal(applyTitleEdit(title, displayed), title);
+  assert.equal(insertTitleText(title, displayed.length, displayed.length, '!'), title + '!');
+  const second = displayed.indexOf('Second');
+  assert.equal(insertTitleText(title, second, second + 'Second'.length, 'Changed'), title.replace('Second', 'Changed'));
+  assert.equal(applyTitleEdit(title, 'Second\nThird\nFourth',
+    { start: 0, end: second, caret: 0, inputType: 'deleteContentBackward' }), 'Second\nThird\rFourth');
+  assert.equal(insertTitleText(title, displayed.length, displayed.length, '\r\nNew line', 'insertFromPaste'), title + '\nNew line');
+});
+
+test('uses the actual edit position when repeated lines have different line endings', () => {
+  const title = 'same\r\nsame\nsame';
+  assert.equal(applyTitleEdit(title, 'same\nsame',
+    { start: 0, end: 5, caret: 0, inputType: 'deleteContentBackward' }), 'same\nsame');
+  assert.equal(applyTitleEdit(title, 'same\nsame',
+    { start: 5, end: 5, caret: 0, inputType: 'deleteWordBackward' }), 'same\nsame');
+  assert.equal(applyTitleEdit('a\r\n😀b\nc', 'a\nb\nc',
+    { start: 2, end: 2, caret: 2, inputType: 'deleteContentForward' }), 'a\r\nb\nc');
+  assert.equal(insertTitleText('same\nsame\r\nsame', 0, 0, 'same\n'), 'same\nsame\nsame\r\nsame');
+  assert.equal(insertTitleText('same\r\nsame\nsame', 5, 10, 'replace\n'), 'same\r\nreplace\nsame');
+});
+
+test('declines an edit when the native range or replacement cannot be verified', () => {
+  const title = 'a\r\nb';
+  assert.equal(applyTitleEdit(title, 'a\nb!'), null);
+  assert.equal(applyTitleEdit(title, 'a\nb!',
+    { start: 0, end: 0, caret: 1, inputType: 'insertText', data: '!' }), null);
+  assert.equal(applyTitleEdit(title, 'a\nb!',
+    { start: 3, end: 3, caret: 4, inputType: 'insertText', data: '?' }), null);
+  assert.equal(applyTitleEdit(title, 'a\nb!',
+    { start: 3, end: 3, caret: 4, inputType: 'insertReplacementText', data: '!' }), null);
+  assert.equal(applyTitleEdit(title, 'a\nb'), title);
+  assert.equal(applyTitleEdit('a\nb', 'a\nb!'), 'a\nb!');
+});
+
+test('resolves grouped undo and redo only when the raw title is known', () => {
+  const titles = ['a\r\nb', 'a!\r\nb', 'a!!\r\nb'];
+  assert.equal(findTitleHistoryIndex({ titles, index: 2 }, 'a\nb', -1), 0);
+  assert.equal(findTitleHistoryIndex({ titles, index: 0 }, 'a!!\nb', 1), 2);
+  assert.equal(findTitleHistoryIndex({ titles, index: 0 }, 'a!\nb', -1), -1);
+  const ambiguous = ['a\r\nb', 'a\nb', 'a\nb!'];
+  assert.equal(findTitleHistoryIndex({ titles: ambiguous, index: 2 }, 'a\nb', -1), -1);
+  assert.equal(findTitleHistoryIndex({ titles: ambiguous, index: 1 }, 'a\nb', -1), -1);
+});
+
+test('counts the exact stored line endings toward the title limit', () => {
+  const title = emoji.repeat(197) + '\r\nX';
+  const draft = { ...createDraft(storedTask), title };
+  assert.deepEqual(validateDraft(draft).errors, {});
+  const end = titleControlValue(title).length;
+  const edited = insertTitleText(title, end, end, '!');
+  assert.match(validateDraft({ ...draft, title: edited }).errors.title, /201/);
 });
 
 test('parses tags separated by spaces or commas with an optional leading #', () => {
