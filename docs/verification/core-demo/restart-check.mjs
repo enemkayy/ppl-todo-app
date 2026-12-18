@@ -181,16 +181,17 @@ mongoTest('real Vite and backend entry point preserve task data across browser r
 
   /** Match the cards in the rendered core list, including their displayed metadata. */
   async function cards(expected) {
+    const expectedCards = expected.map(task => ({ ...task, status: task.status === 'completed' ? 'Completed' : 'Pending' }));
     await waitFor(async () => {
       const actual = await js(`[...document.querySelectorAll('.task-card')].map(card => ({
         id: Number(card.querySelector('.task-id').textContent.slice(1)),
         title: card.querySelector('.task-name > :last-child').textContent,
-        status: card.querySelector('.task-metadata > :first-child').textContent,
+        status: card.querySelector('.task-status').textContent,
         priority: card.querySelector('.priority').textContent,
         dueDate: card.querySelector('time')?.dateTime ?? null,
         tags: [...card.querySelectorAll('.task-tag')].map(tag => tag.textContent.slice(1)),
       })).sort((a, b) => a.id - b.id)`);
-      return JSON.stringify(actual) === JSON.stringify(expected);
+      return JSON.stringify(actual) === JSON.stringify(expectedCards);
     }, 'rendered task cards: ' + JSON.stringify(expected));
   }
 
@@ -209,7 +210,7 @@ mongoTest('real Vite and backend entry point preserve task data across browser r
   await send('Page.navigate', { url: frontendUrl });
   await waitFor(() => js('document.body.textContent.includes("No tasks yet")'), 'fresh core page');
   assert.equal(await js('document.title'), 'Todo++ - Command-Driven Task Management');
-  assert.equal(await js('document.querySelector("h1").textContent'), 'Make today productive.');
+  assert.equal(await js('document.querySelector("h1").textContent'), 'Plan smarter. Do more');
 
   const expected = [
     { id: 1, title: 'Review Core Demo', status: 'completed', priority: 'high', dueDate: '2027-01-20', tags: ['school', 'demo'] },
