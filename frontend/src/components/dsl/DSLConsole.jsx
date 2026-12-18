@@ -1,6 +1,8 @@
 /** Render one-line TaskLang input and revision-scoped server feedback (DESIGN.md). */
 import { ChevronDown, CornerDownLeft, Terminal } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import AnalysisViewer from './AnalysisViewer.jsx';
+import { highlightCommand } from '../../utils/highlightCommand.js';
 
 /** Describe the actual Execute result returned by the server. */
 function resultMessage({ command, data }) {
@@ -48,6 +50,11 @@ function CommandFeedback({ output, pending, pasteRejected }) {
   );
 }
 
+/** Recognize the physical Enter key even if an IME reports a different key value. */
+function isEnterKey(event) {
+  return event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter';
+}
+
 /**
  * @param {object} props Console hook bindings and shared task operation status.
  * @returns {import('react').ReactElement} TaskLang input, feedback, and expandable analysis.
@@ -57,6 +64,51 @@ export default function DSLConsole({ consoleState, taskOperationPending }) {
     command, output, pending, detailsOpen, pasteRejected, changeCommand, rejectMultilinePaste, toggleDetails, submit,
   } = consoleState;
   const submissionBlocked = Boolean(pending) || pasteRejected;
+  const [composing, setComposing] = useState(false);
+  const compositionActive = useRef(false);
+  const compositionEnter = useRef(false);
+  const commandInput = useRef(null);
+  const highlightText = useRef(null);
+  const highlighted = Boolean(command) && !composing;
+
+  /** Follow native caret-driven scrolling before paint, including after controlled edits. */
+  function syncHighlightScroll() {
+    highlightText.current.style.transform = 'translateX(' + -commandInput.current.scrollLeft + 'px)';
+  }
+
+  useLayoutEffect(syncHighlightScroll);
+
+  /** Record composition immediately and keep the overlay readable during edits. */
+  function handleComposition(event) {
+    const active = event.type === 'compositionstart';
+    compositionActive.current = active;
+    setComposing(active);
+  }
+
+  /** Remember an IME Enter through the browser's implicit submit without cancelling the key. */
+  function handleKeyDown(event) {
+    if (isEnterKey(event)) {
+      const { isComposing, keyCode, repeat } = event.nativeEvent;
+      // Some IMEs finish composition before dispatching Enter and still report key code 229.
+      compositionEnter.current = compositionActive.current || isComposing || keyCode === 229
+        || (repeat && compositionEnter.current);
+    } else if (event.key === ' ' && event.target.type === 'submit') {
+      compositionEnter.current = false;
+    }
+  }
+
+  /** Release the guard when the candidate confirmation key is released. */
+  function handleKeyUp(event) {
+    if (isEnterKey(event)) compositionEnter.current = false;
+  }
+
+  /** Apply the composition guard even when a submit arrives without a keyboard handler. */
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (!taskOperationPending && !compositionActive.current && !compositionEnter.current) {
+      void submit('execute');
+    }
+  }
 
   /** Inspect raw clipboard text before the text input removes line breaks. */
   function handlePaste(event) {
@@ -68,34 +120,47 @@ export default function DSLConsole({ consoleState, taskOperationPending }) {
 
   return (
     <section className="surface console" aria-labelledby="dsl-title">
-      <form onSubmit={event => { event.preventDefault(); if (!taskOperationPending) void submit('execute'); }}>
+      <form onKeyDownCapture={handleKeyDown} onKeyUpCapture={handleKeyUp} onSubmit={handleSubmit}>
         <h2 id="dsl-title" className="console-title">
           <Terminal size={21} aria-hidden="true" /> TaskLang Console
         </h2>
         <label className="sr-only" htmlFor="tasklang-command">TaskLang command</label>
-        <input
-          id="tasklang-command"
-          className="command-input"
-          type="text"
-          value={command}
-          onChange={event => changeCommand(event.target.value)}
-          onPaste={handlePaste}
-          placeholder={'add "Study PPL" @high in 3d #school'}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          aria-invalid={pasteRejected || undefined}
-          aria-describedby={pasteRejected ? 'tasklang-guidance command-feedback' : 'tasklang-guidance'}
-        />
+        <div className="command-field" data-highlighted={highlighted ? '' : undefined}>
+          <input
+            ref={commandInput}
+            id="tasklang-command"
+            className="command-input"
+            type="text"
+            value={command}
+            onChange={event => changeCommand(event.target.value)}
+            onPaste={handlePaste}
+            onScroll={syncHighlightScroll}
+            onCompositionStart={handleComposition}
+            onCompositionEnd={handleComposition}
+            placeholder="Enter a command..."
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={pasteRejected || undefined}
+            aria-describedby={pasteRejected ? 'tasklang-guidance command-feedback' : 'tasklang-guidance'}
+          />
+          {/* The native input provides the only accessible and interactive copy of the draft. */}
+          <div className="command-highlight" aria-hidden="true">
+            <span ref={highlightText}>
+              {highlighted && highlightCommand(command).map(({ value, category }, index) => (
+                category ? <span key={index} className={'command-color-' + category}>{value}</span> : value
+              ))}
+            </span>
+          </div>
+        </div>
         <div className="console-controls">
-          <p id="tasklang-guidance" className="command-guidance">
-            Try <code>list</code>, <code>show 1</code>, or <code>filter pending @high</code>.
-          </p>
+          <p id="tasklang-guidance" className="command-guidance">Press Enter to execute.</p>
           <div className="command-actions">
             <button className="button" type="button" onClick={() => void submit('analyze')} disabled={submissionBlocked}>
               Analyze
             </button>
-            <button className="button button-primary" type="submit" disabled={submissionBlocked || taskOperationPending}>
+            <button className="button button-primary" type="submit" disabled={submissionBlocked || taskOperationPending}
+              onPointerDown={() => { compositionEnter.current = false; }}>
               Execute <CornerDownLeft size={16} aria-hidden="true" />
             </button>
           </div>

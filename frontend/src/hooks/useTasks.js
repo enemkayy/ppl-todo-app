@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { readApiError } from '../api/apiError.js';
 import { taskApi } from '../api/taskApi.js';
-import { getToday } from '../utils/formatDate.js';
+import { getToday, millisecondsUntilNextAppDay } from '../utils/formatDate.js';
 import { countTasks, createView, getSelectedTask, groupTasks, reduceTaskView } from '../utils/taskView.js';
 
 const initialState = {
@@ -49,12 +49,24 @@ export function useTasks() {
     let active = true;
     // Defer the first read so Strict Mode's discarded effect starts no request.
     queueMicrotask(() => { if (active) void refresh(); });
-    const timer = setInterval(() => setToday(getToday()), 60_000);
+    let calendarTimer;
+
+    /** Refresh the shared calendar date at midnight and when the tab returns. */
+    function updateCalendar() {
+      const now = new Date();
+      setToday(getToday(now));
+      clearTimeout(calendarTimer);
+      calendarTimer = setTimeout(updateCalendar, millisecondsUntilNextAppDay(now));
+    }
+
+    updateCalendar();
+    document.addEventListener('visibilitychange', updateCalendar);
     return () => {
       active = false;
       mounted.current = false;
       latestListRead.current = 0;
-      clearInterval(timer);
+      clearTimeout(calendarTimer);
+      document.removeEventListener('visibilitychange', updateCalendar);
     };
   }, [refresh]);
 

@@ -4,26 +4,26 @@ import TaskCard from './TaskCard.jsx';
 import TaskPagination from './TaskPagination.jsx';
 
 /** Render ordered task cards and any supplementary actions supplied by the page. */
-function TaskRows({ tasks, renderTaskActions }) {
+function TaskRows({ tasks, today, renderTaskActions }) {
   return (
     <ul className="task-rows">
-      {tasks.map(task => <TaskCard key={task.id} task={task} actions={renderTaskActions?.(task)} />)}
+      {tasks.map(task => <TaskCard key={task.id} task={task} today={today} actions={renderTaskActions?.(task)} />)}
     </ul>
   );
 }
 
 /** Render a nonempty visible page followed by its range and controls. */
-function PagedTasks({ label, group, onPageChange, renderTaskActions }) {
+function PagedTasks({ label, group, today, onPageChange, renderTaskActions }) {
   return (
     <>
-      <TaskRows tasks={group.tasks} renderTaskActions={renderTaskActions} />
+      <TaskRows tasks={group.tasks} today={today} renderTaskActions={renderTaskActions} />
       <TaskPagination label={label} group={group} onPageChange={onPageChange} />
     </>
   );
 }
 
 /** Render the matching count and expose the Completed pages through a local disclosure. */
-function CompletedSection({ group, expanded, onToggle, onPageChange, renderTaskActions }) {
+function CompletedSection({ group, expanded, today, onToggle, onPageChange, renderTaskActions }) {
   const label = <><Check size={16} aria-hidden="true" /> Completed tasks ({group.count})</>;
   if (!group.count) return <h3 className="completed-header completed-zero">{label}</h3>;
 
@@ -44,7 +44,8 @@ function CompletedSection({ group, expanded, onToggle, onPageChange, renderTaskA
       </h3>
       <div id="completed-tasks" hidden={!expanded}>
         {expanded && (
-          <PagedTasks label="Completed" group={group} onPageChange={onPageChange} renderTaskActions={renderTaskActions} />
+          <PagedTasks label="Completed" group={group} today={today} onPageChange={onPageChange}
+            renderTaskActions={renderTaskActions} />
         )}
       </div>
     </section>
@@ -53,10 +54,10 @@ function CompletedSection({ group, expanded, onToggle, onPageChange, renderTaskA
 
 /** Show matching results with the presentation appropriate to the current view. */
 function TaskResults({ taskView, renderTaskActions }) {
-  const { viewKind, selectedTask, groups, criteria, setPage, completedExpanded, toggleCompleted } = taskView;
+  const { viewKind, selectedTask, groups, criteria, today, setPage, completedExpanded, toggleCompleted } = taskView;
   if (viewKind === 'selected') {
     return selectedTask ? (
-      <div className="surface"><TaskRows tasks={[selectedTask]} renderTaskActions={renderTaskActions} /></div>
+      <div className="surface"><TaskRows tasks={[selectedTask]} today={today} renderTaskActions={renderTaskActions} /></div>
     ) : <p className="surface list-message">The selected task is no longer available.</p>;
   }
 
@@ -71,7 +72,7 @@ function TaskResults({ taskView, renderTaskActions }) {
   if (criteria.status === 'completed') {
     return (
       <div className="surface">
-        <PagedTasks label="Completed" group={groups.completed} onPageChange={page => setPage('completed', page)}
+        <PagedTasks label="Completed" group={groups.completed} today={today} onPageChange={page => setPage('completed', page)}
           renderTaskActions={renderTaskActions} />
       </div>
     );
@@ -81,12 +82,12 @@ function TaskResults({ taskView, renderTaskActions }) {
     <>
       {groups.pending.count > 0 && (
         <section className="surface" aria-label="Pending tasks">
-          <PagedTasks label="Pending" group={groups.pending} onPageChange={page => setPage('pending', page)}
+          <PagedTasks label="Pending" group={groups.pending} today={today} onPageChange={page => setPage('pending', page)}
             renderTaskActions={renderTaskActions} />
         </section>
       )}
       {criteria.status !== 'pending' && (
-        <CompletedSection group={groups.completed} expanded={completedExpanded} onToggle={toggleCompleted}
+        <CompletedSection group={groups.completed} expanded={completedExpanded} today={today} onToggle={toggleCompleted}
           onPageChange={page => setPage('completed', page)} renderTaskActions={renderTaskActions} />
       )}
     </>

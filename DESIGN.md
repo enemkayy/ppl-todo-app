@@ -7,7 +7,8 @@ This specification records the approved UI. Implementation and browser acceptanc
 | Element | Text or treatment |
 | --- | --- |
 | Header wordmark | **Todo++** |
-| Hero heading | **Make today productive.** |
+| Application logo and favicon | The [owner-provided logo](frontend/public/branding/logo.webp), a transparent WebP shared by the favicon and the 28 × 28 pixel header image. Preserve its proportions and colors. |
+| Hero heading | **Plan smarter. Do more** |
 | Browser title | **Todo++ - Command-Driven Task Management** |
 | Visual defaults | Warm off-white background, light surfaces, indigo accent, Inter for UI text, and monospace for TaskLang. |
 
@@ -19,7 +20,7 @@ The written task-list requirements supplement the reference with compact paginat
 
 | Region | Content and behavior |
 | --- | --- |
-| Header | Wordmark and DSL Guide entry point. The guide covers commands, modifiers, examples, and stages from the language specification. |
+| Header | Logo, wordmark, and **Command help** disclosure. Until the full DSL Guide is integrated, the disclosure shows the three existing command examples. The full guide covers commands, modifiers, examples, and stages from the language specification. |
 | Overview | Current date in the app timezone, hero heading, remaining count, and completion count and progress from the full collection. |
 | DSL console | Place above the task list. Provide a single-line command input, Analyze, Execute, result or error feedback, and a Show Details disclosure collapsed by default. |
 | Task toolbar | **My Tasks**, **New Task**, status tabs for All, Pending, and Completed, and a priority filter. Status counts come from the full collection. |
@@ -42,6 +43,31 @@ Use an English, centered single-column layout. Use text with stage, priority, co
 
 Use a keyboard-operable disclosure button in the existing Completed tasks header. Keep the header treatment, include an indicator for its expanded or collapsed state, and expose the expanded state and controlled region to assistive technology. Keep focus on the header control when toggling and exclude collapsed content from keyboard navigation. When only the Pending group has matches in a grouped view, show the completed count of zero as a static label. If there are no matches in the active view, use its existing empty state. Toggling disclosure operates locally, with zero API requests or writes to task data.
 
+Use a light gray background (`#F7F7F9`), a muted struck-through title (`#6B7280`), muted ID and metadata (`#687283`), and softer priority and tag badges on completed tasks. Use a filled emerald circle (`#15805B`) with a white check (`#FFFFFF`) for the decorative completed indicator. Pending tasks use an outlined circle in the same footprint. Scope the treatments to the individual row and its metadata so action controls retain their own contrast. Use the same row styling in grouped, filtered, paginated, and selected views. Reopening a task restores the pending presentation.
+
+Center each priority pill vertically in its row and horizontally in a dedicated trailing column shared by High, Medium, and Low. Keep the pill's intrinsic width and palette. The existing row action slot sits to the right of that column and takes space when actions are supplied.
+
+Show the actual status as a compact metadata badge.
+
+| Label | Text | Background |
+| --- | --- | --- |
+| Pending | `#2563A6` | `#E8F0FC` |
+| Completed | `#166534` | `#E7F3EC` |
+
+### Deadline presentation
+
+Keep the formatted absolute date and color the calendar icon and text together. Compare calendar dates in `Asia/Ho_Chi_Minh` using the application's shared date. Update visible deadlines at application midnight and when the page becomes visible, with no network request. Use the pending rules below and append the indicated label with a middle dot.
+
+| Calendar days remaining | Color | Label |
+| --- | --- | --- |
+| More than 3 | `#64748B` | |
+| 2–3 | `#A16207` | |
+| 1 | `#B91C1C` | Tomorrow |
+| 0 | `#B91C1C` | Today |
+| Past | `#991B1B` | Overdue |
+
+Completed deadlines show the absolute date in `#687283` with urgency labels suppressed. Reopening restores the pending rule for the current date. Omit deadline markup when the task has no deadline.
+
 ### Pagination
 
 - Paginate in the browser after applying the complete active status and priority criteria. Preserve the existing task ordering within each group and use independent Pending and Completed page positions. Show at most 10 tasks per page in each visible group.
@@ -60,8 +86,23 @@ Use a keyboard-operable disclosure button in the existing Completed tasks header
 
 ## Console and analysis
 
+- Start the single-line command input empty with the placeholder **Enter a command...**. Color recognized TaskLang fragments as the user types. These colors are presentation only. The server's ANTLR pipeline determines the lexical, syntax, AST, and semantic results when the user chooses Analyze or Execute. Typing sends no analysis request.
+- Keep the native input in control of the raw draft, caret, selection and replacement, clipboard, Unicode and IME, horizontal scrolling, and Enter-to-Execute. The visual layer follows the input without receiving pointer or keyboard events. Display native text during IME composition and in forced-colors or increased-contrast modes. Preserve keyboard focus visibility, accessible labeling and feedback, and multiline-paste rejection.
+- Show **Press Enter to execute.** on the left of the console controls and use it as the input description. Until the full DSL Guide is integrated, the header's keyboard-operable **Command help** disclosure opens **Try list, show 1, or filter pending @high.** It starts collapsed and can be toggled without leaving the page.
 - Analyze opens the details panel and updates only the console and viewer. Execute shows the result of its own pipeline run. Use the server’s `passed`, `failed`, and `skipped` status for Tokens, Parse Tree, AST, and Semantics, and display only the artifacts the server returns. Label a recovered parse tree as a failed-stage artifact.
 - When command text changes, clear the displayed analysis and command feedback. Associate each request with the submitted input revision and ignore console output from requests whose revision is stale, even if the text has since been restored. A successful in-flight mutation still triggers the task refresh and All reset.
 - Prevent duplicate submissions while an action is pending. Preserve the command on failure so the user can edit it. Handle command errors and task-list refresh errors independently.
+
+| Display category | Color | Examples |
+| --- | --- | --- |
+| Commands | `#5142A6` | `add`, `list`, `show`, `edit`, `done`, `reopen`, `remove`, `filter` |
+| Quoted strings | `#1F2937` | `"Study PPL"` |
+| Priorities | `#B24A45` | `@low`, `@medium`, `@high` |
+| Deadlines | `#197B68` | `in 3d`, `in 1w`, `due 2027-01-20`, `no due` |
+| Tags | `#8752A3` | `#school`, `#ppl`, `no tags` |
+| Status keywords | `#2563A6` | `pending`, `completed` |
+| Numeric task IDs | `#64748B` | `12` |
+
+Use the normal text color for incomplete or unrecognized fragments. Treat a quoted title as a whole so words and modifiers inside it keep the string color.
 
 The [product brief](PRODUCT.md) defines what belongs in the MVP. The [API specification](docs/API_SPEC.md) defines the payloads and failure states used by the UI.
