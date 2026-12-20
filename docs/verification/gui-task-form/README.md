@@ -1,6 +1,6 @@
 # GUI task form verification
 
-Local implementation checks for FORM-01 through FORM-05 on `feat/gui-task-form`, based on `d0690bd96400a336e1fc8536a0ceca2cc4b593e6` (the PR #11 merge). Independent review, publication, and acceptance are pending. [Roadmap](../../../TASKS.md#milestones-and-owners) · [Task inventory](../../plans/TEAM_ASSIGNMENT.md#task-inventory)
+Implementation and correction checks for FORM-01 through FORM-05 in PR #12, based on `d0690bd96400a336e1fc8536a0ceca2cc4b593e6` (the PR #11 merge). The initial independent review returned **CONDITIONAL PASS**. The corrections below await independent re-review and owner acceptance. [Roadmap](../../../TASKS.md#milestones-and-owners) · [Task inventory](../../plans/TEAM_ASSIGNMENT.md#task-inventory)
 
 ## Delivered behavior
 
@@ -35,18 +35,78 @@ With a POSIX shell, use `export` for the same variables.
 
 | Area | Verified behavior |
 | --- | --- |
-| Create | All four fields, and the title alone submitted with Enter. Exact request bodies and stored documents. View reset to All with both pages at 1 and Completed collapsed. |
-| Edit | Prefilled values, changed-field patches, preserved omitted fields, explicit deadline and tag clears, and an unchanged edit with no request. A completed task stays completed after a title edit. |
+| Create | All four fields, plus a title-only draft saved by pressing Enter on the submit button. Exact request bodies and stored documents. View reset to All with both pages at 1 and Completed collapsed. |
+| Edit | Prefilled values, changed-field patches, preserved omitted fields, explicit deadline and tag clears, and an unchanged edit with no request. Editing REST-created LF and CRLF titles preserves their original line endings. A completed task stays completed after a title edit. |
 | GUI and TaskLang | GUI create followed by `show`. TaskLang `add`, then GUI edit and `show`. TaskLang `edit`, then GUI edit starting from the stored values. |
-| Validation | Empty and whitespace titles, the 200 and 201 code-point boundary through the real API, invalid tags, and a partly typed date. Each case moves focus to the field and sends nothing. |
+| Validation | Empty and whitespace titles, the 200 and 201 code-point boundary through the real API, invalid tags, and a partly typed date. Field errors are associated before focus moves. The form announces the error through its live status when the field already has focus. Invalid drafts send no request. |
 | Failures | Injected 500 response and a field-level 400 response. Real MongoDB rejections of create and edit from a temporary collection validator. The draft is preserved, and the database rejection shows only the safe public message. |
-| Pending saves | Repeated Enter, form submission, Cancel, Close, and a repeated Escape cause no second request and leave the dialog open. Focus stays on the saving button, and the New Task and Execute controls are disabled. A pending TaskLang command disables New Task and Edit. |
+| Pending saves | Repeated Enter, form submission, Cancel, Close, and a repeated Escape cause no second request and leave the dialog open. The native Priority control is disabled and leaves the tab order until the request finishes. Focus stays in the dialog, and the New Task and Execute controls are disabled. A pending TaskLang command disables New Task and Edit. |
 | Closing | Cancel, Close, and Escape before submission write nothing, return focus, and the next opening starts from a fresh draft. |
 | Refresh and views | A successful save followed by a failed refresh closes the form and shows the core stale-list message. Retry sends only a list read. A failed save preserves the filter, both page positions, and the expanded Completed section. A successful save resets the view. |
-| Keyboard and accessibility | Keyboard opening, Tab and Shift+Tab order, focus restoration, the dialog name and modal state, labeled controls, `aria-invalid` with described errors, typed dates, and an Enter that confirms an IME candidate without submitting. |
+| Keyboard and accessibility | Keyboard opening, Tab and Shift+Tab order, focus restoration, the dialog name and modal state, labeled controls, `aria-invalid` with described errors, typed dates, and IME candidate confirmation. Ordinary Enter in Title inserts a line break. |
 | Layout | 1200 px and 360 px viewports, a long Vietnamese title, and 200 emoji. Neither the page nor the dialog overflows horizontally, and the narrow form stacks Priority above Deadline. |
 
-## Local implementation results
+## Independent review corrections
+
+- **P2, multiline title editing.** A single-line control dropped stored line breaks when the title was edited. The first correction introduced a compact textarea and passed LF and CRLF append checks. Independent re-review found that comparing matching text could associate line endings with the wrong repeated line. The follow-up below corrects that range calculation.
+- **P3, validation focus timing.** Client and server failures now render the field error and its accessibility attributes before moving focus. The form uses its live status if focus is already on the invalid field. The browser checks capture `aria-invalid` and the associated error text at the focus event for both paths and verify the already-focused announcement.
+- **P3, pending Priority activation.** Native disabled semantics block pointer and keyboard activation and remove Priority from the tab order during a save. If Priority held focus when submission started, focus moves to the submit button. The held-response check exercises native input, verifies the draft and request priority, and reopens the picker after an injected request failure.
+
+Correction checks ran on Windows with Node.js 24.14.1, npm 11.11.0, Chrome 159.0.8154.60 in headless mode, and MongoDB 8.3.1 using the guarded fixtures.
+
+| Command or check | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npm.cmd --prefix frontend run build` with `VITE_API_URL=/api` | Passed |
+| `node --test "frontend/tests/*.test.mjs"` | 38 passed, including two new title tests |
+| `node --test docs/verification/gui-task-form/browser-check.mjs` | Final run passed all 4 cases |
+| `node --test docs/verification/core-frontend/browser-check.mjs` | 9 passed with the original committed harness |
+| `node --test docs/verification/core-demo/restart-check.mjs` | 4 passed |
+| `npm.cmd --prefix backend test` with the dedicated test URI | 188 passed |
+| `git diff --check` and protected-file audit | Passed |
+
+The final test runs reported zero failures and skips. The first correction run of the GUI suite failed one IME assertion because its driver sent a text-bearing Enter that also inserted a line break into the textarea. The updated probe sends the candidate key event without inserting a carriage return, explicitly attempts form submission during composition, then checks ordinary Enter and multiline insertion after commit. The independent review reproduced the pre-existing core navigation race on the PR #11 baseline. It did not occur in this correction run.
+
+## Follow-up to the multiline title re-review
+
+Title edits use the selection from native `beforeinput`, the input type, and the resulting textarea value and caret. The form checks the edit against the text on both sides, then maps the textarea's UTF-16 offsets back to the raw draft, where CRLF pairs take two code units. It retains original separators outside the verified range and uses LF for newly inserted breaks. IME updates replace the original composition selection. Native undo and redo use the corresponding raw title snapshots when they can be identified.
+
+For titles with non-LF separators, the form keeps the previous title and announces a skipped edit if the range or history cannot be verified. Browser-managed replacements such as spelling suggestions can fall into this case. An LF-only title can use the native textarea value directly. Title trimming, the 200-code-point limit, and changed-field PATCH semantics still apply to the raw draft.
+
+Both reviewer cases verified the pre-edit selection, exact PATCH, and persisted title. Against the previous correction, the two cases failed with the reviewed incorrect payloads. On the follow-up, both passed. The suite also checks LF and CRLF appends, priority-and-tags-only patches, unchanged edits, Unicode replacement, native undo and redo, a simulated paste input event, an input without matching range metadata, and IME candidate replacement and submission protection. Existing validation-focus, pending Priority, shared locking, and failed-refresh checks still run.
+
+| Follow-up check | Result |
+| --- | --- |
+| Frontend lint and production build with `VITE_API_URL=/api` | Passed |
+| All frontend unit tests | 41 passed |
+| GUI task form browser suite | 8 passed |
+| Full core browser suite | 9 passed |
+| CORE-15 restart and persistence suite | 4 passed |
+| Backend with the guarded MongoDB test URI | 188 passed |
+| Whitespace and protected-file audits | Passed |
+
+The final checks used the same Windows, Chromium and MongoDB versions listed above. During implementation, the insertion case exposed a Chromium event difference. `beforeinput.data` contained the full multiline insertion, while `input.data` contained only part of it. The follow-up validates the full beforeinput data against the resulting textarea value. An intermediate paste fixture also failed before reaching the app because its evaluated script contained an unescaped newline. The final fixture uses escaped input data. Independent re-review and acceptance remain pending.
+
+## Native title drag-and-drop correction
+
+Title drag-and-drop is outside FORM scope. The textarea cancels drag starts and incoming drops before the browser edits the title. The input guards also cover `deleteByDrag` and `insertFromDrop`, and the form announces that drag-and-drop is unavailable. Users can move title text with cut and paste.
+
+The native Chromium regression seeds `Hello world\r\nSecond line` through REST, selects `Hello`, and drags it to the end of the second line. Before the correction, the test failed after both native input events fired. Save sent a PATCH with `world\r\nSecond line`, which MongoDB stored. With the correction, the textarea, stored title, and counter snapshot stayed intact, and Save sent zero PATCH requests. Appending `!` afterward submitted exactly one title PATCH and retained CRLF. A supplemental Chromium probe also verified that an incoming drop was canceled and that input-only drag events restored the title.
+
+| Drag correction check | Result |
+| --- | --- |
+| Targeted native drag regression | Failed against the previous build as described above. Passed after the correction. |
+| Frontend lint and production build with `VITE_API_URL=/api` | Passed |
+| All frontend unit tests | 41 passed |
+| GUI task form browser suite | 9 passed |
+| Full core browser suite | 9 passed |
+| CORE-15 restart and persistence suite | 4 passed |
+| Backend with the guarded MongoDB test URI | 188 passed |
+| Whitespace, protected-file, and empty-index audits | Passed |
+
+The final runs reported zero failures and skips. Targeted independent re-review and owner authorization remain pending.
+
+## Original local implementation results
 
 Ubuntu 24.04.5 in a container, Node.js 24.14.1, npm 11.11.0, Chrome for Testing 158.0.8127.88 (headless), and MongoDB 8.3.18.
 
@@ -70,7 +130,7 @@ All runs reported zero cancellations and TODOs.
 
 ## Notes and limitations
 
-- Chromium alone ran these checks. Firefox and Safari were not tested.
+- Verified browser behavior is from Chromium. Physical IME candidate windows, native clipboard shortcuts, screen-reader speech, Firefox, and Safari remain unverified.
 - After the last control, Tab follows native modal behavior and moves focus to the browser UI. Focus never reaches the inert page behind the dialog, and the next Tab returns to the dialog.
 - If the opening control is no longer rendered when the form closes, for example after the view reset moves an edited task off the first page or into the collapsed Completed section, focus stays on the document body.
 - The REST error envelope has no field property. The form attributes the shared validator's known messages to their fields and shows any other message at form level.

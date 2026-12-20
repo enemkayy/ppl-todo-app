@@ -159,6 +159,13 @@ function formDriver(chrome, host, fixture) {
 
     /** Click an element found by a page expression. */
     click: expression => js(expression + '.click()'),
+    /** Send a pointer click through Chromium so native control activation is exercised. */
+    async pointerClick(expression) {
+      const center = await js('(() => { const { x, y, width, height } = ' + expression
+        + '.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()');
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...center });
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...center });
+    },
     /** Name the focused element by its accessible label, its form label, or its text. */
     focused: () => js('document.activeElement === null ? null : (document.activeElement.getAttribute("aria-label") '
       + '?? document.activeElement.labels?.[0]?.textContent.trim() ?? document.activeElement.textContent.trim())'),
@@ -167,6 +174,14 @@ function formDriver(chrome, host, fixture) {
       + ' if (field.getAttribute("aria-invalid") !== "true") return null;'
       + ' return field.getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id))'
       + '.find(node => node?.classList.contains("field-error"))?.textContent ?? null; })()'),
+    /** Record the accessible error at the instant the field receives focus. */
+    observeFieldFocus: label => js('window.formFocusError = null; ' + control(label)
+      + '.addEventListener("focus", ({ target }) => { window.formFocusError = {'
+      + ' invalid: target.getAttribute("aria-invalid"),'
+      + ' error: target.getAttribute("aria-describedby")?.split(" ").map(id => document.getElementById(id))'
+      + '.find(node => node?.classList.contains("field-error"))?.textContent ?? null }; }, { once: true });'),
+    /** Read the form's live status for validation, notices, or pending saves. */
+    status: () => js(dialog + '.querySelector("[role=status]").textContent'),
     /** Read the visible form-level message, or null. */
     formMessage: () => js(dialog + '.querySelector(".task-form-message")?.textContent ?? null'),
 
@@ -274,10 +289,11 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   assert.equal(await form.focused(), 'New Task');
   assert.match(await js('document.querySelector(".task-list").textContent'), /Present Todo\+\+ demo/);
 
-  // Create with only the required title, submitted with Enter.
+  // Create with only the required title, activating the submit button with Enter.
   await form.click(pageButton('New Task'));
   await form.opened();
   await form.fill('Title', 'Read chapter 3');
+  await js(dialogButton('Create Task') + '.focus()');
   await key('Enter', 'Enter', 13);
   await form.closed();
   await form.idle();
@@ -387,6 +403,277 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   console.log('Verified GUI-to-TaskLang show, completed-task editing, and TaskLang-to-GUI editing on one persistent list.');
 }, { timeout: 60_000 });
 
+mongoTest('GUI task form preserves REST-created multiline titles', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const titles = ['First line\nSecond line', 'First line\r\nSecond line'];
+  for (const title of titles) {
+    const created = await fixture.request(host.url, '/tasks', { method: 'POST', json: { title } });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.title, title);
+  }
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, key, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('Boolean(' + editButton(2) + ')'), 'REST-created task list');
+  await form.idle();
+
+  for (const [index, title] of titles.entries()) {
+    const id = index + 1;
+    const path = tasksPath + '/' + id;
+    const initial = await form.snapshot();
+    const beforeEdit = form.writes().length;
+    await form.click(editButton(id));
+    await form.opened();
+    assert.equal(await form.value('Title'), 'First line\nSecond line');
+    await form.click(dialogButton('Save Changes'));
+    assert.equal(await form.formMessage(), 'No changes to save.');
+    await form.settle();
+    assert.equal(form.writes().length, beforeEdit);
+    assert.deepEqual(await form.snapshot(), initial);
+
+    await form.choose('Priority', 'high');
+    await form.click(dialogButton('Save Changes'));
+    await form.closed();
+    await form.idle();
+    assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path, body: { priority: 'high' } });
+    assert.equal(stored(await form.snapshot(), id).title, title);
+
+    await form.click(editButton(id));
+    await form.opened();
+    await form.fill('Tags', 'review');
+    await form.click(dialogButton('Save Changes'));
+    await form.closed();
+    await form.idle();
+    assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path, body: { tags: ['review'] } });
+    assert.equal(stored(await form.snapshot(), id).title, title);
+
+    await form.click(editButton(id));
+    await form.opened();
+    await js(control('Title') + '.setSelectionRange(' + control('Title') + '.value.length, ' + control('Title') + '.value.length)');
+    await send('Input.insertText', { text: '!' });
+    await form.click(dialogButton('Save Changes'));
+    await form.closed();
+    await form.idle();
+    assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path, body: { title: title + '!' } });
+    const saved = await form.snapshot();
+    assert.equal(stored(saved, id).title, title + '!');
+    assert.deepEqual(saved.counters, initial.counters);
+  }
+  assert.equal(form.writes().length, 6);
+});
+
+for (const edit of [
+  { name: 'delete a repeated first line', title: 'same\r\nsame\nsame', start: 0, end: 5, expected: 'same\nsame' },
+  { name: 'insert a repeated first line', title: 'same\nsame\r\nsame', start: 0, end: 0, text: 'same\n', expected: 'same\nsame\nsame\r\nsame' },
+]) {
+  mongoTest('GUI multiline title: ' + edit.name, async (_t, fixture) => {
+    const { service } = await fixture.open();
+    const host = await fixtureServer(fixture, service);
+    const created = await fixture.request(host.url, '/tasks', { method: 'POST', json: { title: edit.title } });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.data.title, edit.title);
+    const chrome = await browser(fixture, { binary, artifacts });
+    const { js, key, send } = chrome;
+    const form = formDriver(chrome, host, fixture);
+    await send('Page.navigate', { url: host.url });
+    await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
+    await form.click(editButton(1));
+    await form.opened();
+    const title = control('Title');
+    await js(`(() => {
+      const input = ${title};
+      input.focus();
+      input.setSelectionRange(${edit.start}, ${edit.end});
+      input.addEventListener('beforeinput', event => {
+        window.titleEdit = [input.selectionStart, input.selectionEnd, event.inputType, event.data];
+      }, { once: true });
+      input.addEventListener('input', event => {
+        window.titleInput = [input.value, input.selectionStart, event.inputType, event.data];
+      }, { once: true });
+    })()`);
+    if (edit.text) await send('Input.insertText', { text: edit.text });
+    else await key('Backspace', 'Backspace', 8);
+    const before = await js('window.titleEdit');
+    assert.deepEqual(before.slice(0, 3), [edit.start, edit.end, edit.text ? 'insertText' : 'deleteContentBackward']);
+    assert.equal(await form.value('Title'), edit.expected.replace(/\r\n/g, '\n'),
+      JSON.stringify({ before, input: await js('window.titleInput'), status: await form.status() }));
+    await form.click(dialogButton('Save Changes'));
+    await form.closed();
+    await form.idle();
+    const writes = form.writes();
+    const saved = await form.snapshot();
+    assert.deepEqual({ writes, title: stored(saved, 1).title }, {
+      writes: [{ method: 'PATCH', path: tasksPath + '/1', body: { title: edit.expected } }],
+      title: edit.expected,
+    });
+  });
+}
+
+mongoTest('GUI multiline title: replacement, native history, paste input, and uncertain input', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const original = 'same\r\nsame\nsame';
+  const created = await fixture.request(host.url, '/tasks', { method: 'POST', json: { title: original } });
+  assert.equal(created.status, 201);
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
+  await form.click(editButton(1));
+  await form.opened();
+  const title = control('Title');
+
+  await js(title + '.setSelectionRange(5, 9)');
+  await send('Input.insertText', { text: '😀 replaced' });
+  assert.equal(await form.value('Title'), 'same\n😀 replaced\nsame');
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', commands: ['Undo'] });
+  assert.equal(await form.value('Title'), 'same\nsame\nsame');
+  await form.click(dialogButton('Save Changes'));
+  assert.equal(await form.formMessage(), 'No changes to save.');
+  assert.deepEqual(form.writes(), []);
+  assert.equal(stored(await form.snapshot(), 1).title, original);
+  await js(title + '.focus()');
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', commands: ['Redo'] });
+  assert.equal(await form.value('Title'), 'same\n😀 replaced\nsame');
+
+  // Exercise the paste event pair and textarea replacement without touching the system clipboard.
+  await js(`(() => {
+    const input = ${title};
+    const event = { bubbles: true, inputType: 'insertFromPaste', data: ${q('same\npasted')} };
+    const end = input.value.length;
+    input.setSelectionRange(end - 4, end);
+    input.dispatchEvent(new InputEvent('beforeinput', event));
+    input.setRangeText(event.data, input.selectionStart, input.selectionEnd, 'end');
+    input.dispatchEvent(new InputEvent('input', event));
+  })()`);
+  assert.equal(await form.value('Title'), 'same\n😀 replaced\nsame\npasted');
+
+  // Dispatch an input without a matching beforeinput, as can happen with browser-managed replacements.
+  await js(`(() => {
+    const input = ${title};
+    input.setRangeText('?', 0, 0, 'end');
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: '?' }));
+  })()`);
+  assert.equal(await form.value('Title'), 'same\n😀 replaced\nsame\npasted');
+  assert.match(await form.status(), /edit was skipped to preserve existing line endings/);
+  assert.deepEqual(form.writes(), []);
+  await form.click(dialogButton('Save Changes'));
+  await form.closed();
+  await form.idle();
+  assert.deepEqual(form.writes(), [{ method: 'PATCH', path: tasksPath + '/1', body: { title: 'same\r\n😀 replaced\nsame\npasted' } }]);
+  assert.equal(stored(await form.snapshot(), 1).title, 'same\r\n😀 replaced\nsame\npasted');
+});
+
+mongoTest('GUI multiline title: IME replaces the candidate range without writing early', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const original = 'same\r\nsame\nsame';
+  const created = await fixture.request(host.url, '/tasks', { method: 'POST', json: { title: original } });
+  assert.equal(created.status, 201);
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
+  await form.click(editButton(1));
+  await form.opened();
+  await js(control('Title') + '.setSelectionRange(5, 9)');
+  await send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+  assert.equal(await form.value('Title'), 'same\nに\nsame');
+  await send('Input.imeSetComposition', { text: '日本語', selectionStart: 3, selectionEnd: 3 });
+  assert.equal(await form.value('Title'), 'same\n日本語\nsame');
+  const imeEnter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...imeEnter });
+  await js(dialog + '.querySelector("form").requestSubmit()');
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...imeEnter });
+  await form.settle();
+  assert.deepEqual(form.writes(), []);
+  assert.equal(stored(await form.snapshot(), 1).title, original);
+  await send('Input.insertText', { text: '日本語' });
+  await form.click(dialogButton('Save Changes'));
+  await form.closed();
+  await form.idle();
+  assert.deepEqual(form.writes(), [{ method: 'PATCH', path: tasksPath + '/1', body: { title: 'same\r\n日本語\nsame' } }]);
+  assert.equal(stored(await form.snapshot(), 1).title, 'same\r\n日本語\nsame');
+});
+
+mongoTest('GUI multiline title: a blocked native drag leaves the title intact', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const original = 'Hello world\r\nSecond line';
+  const created = await fixture.request(host.url, '/tasks', { method: 'POST', json: { title: original } });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.title, original);
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
+  const initial = await form.snapshot();
+  await form.click(editButton(1));
+  await form.opened();
+  const title = control('Title');
+  const points = await js(`(() => {
+    const input = ${title};
+    input.focus();
+    input.setSelectionRange(0, 5);
+    input.addEventListener('dragstart', event => {
+      window.titleDrag = [event.isTrusted, input.selectionStart, input.selectionEnd];
+    }, { once: true });
+    window.titleDragInputs = [];
+    input.addEventListener('input', event => window.titleDragInputs.push(event.inputType));
+    const box = input.getBoundingClientRect();
+    const style = getComputedStyle(input);
+    const x = box.x + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const y = box.y + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+    const lineHeight = parseFloat(style.lineHeight);
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = style.font;
+    return {
+      from: { x: x + measure.measureText('He').width, y: y + lineHeight / 2 },
+      to: { x: x + measure.measureText('Second line').width + 30, y: y + lineHeight * 1.5 },
+    };
+  })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...points.from });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', buttons: 1, clickCount: 1, ...points.from });
+  for (let step = 1; step <= 10; step++) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', button: 'left', buttons: 1,
+      x: points.from.x + (points.to.x - points.from.x) * step / 10,
+      y: points.from.y + (points.to.y - points.from.y) * step / 10 });
+  }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', buttons: 0, clickCount: 1, ...points.to });
+  await form.settle();
+  assert.deepEqual(await js('window.titleDrag'), [true, 0, 5]);
+  const displayed = await form.value('Title');
+  const notice = await form.status();
+  const dragInputs = await js('window.titleDragInputs');
+
+  await form.click(dialogButton('Save Changes'));
+  await waitFor(() => js(dialog + ' === null || ' + dialog + '.querySelector(".task-form-message")?.textContent === "No changes to save."'),
+    'save after drag');
+  await form.idle();
+  const saved = await form.snapshot();
+  assert.deepEqual({ displayed, dragInputs, writes: form.writes(), title: stored(saved, 1).title, counters: saved.counters }, {
+    displayed: 'Hello world\nSecond line', dragInputs: [], writes: [], title: original, counters: initial.counters,
+  });
+  assert.deepEqual(saved, initial);
+  assert.match(notice, /drag-and-drop is unavailable/i);
+
+  await js(title + '.focus(); ' + title + '.setSelectionRange(' + title + '.value.length, ' + title + '.value.length)');
+  await send('Input.insertText', { text: '!' });
+  await form.click(dialogButton('Save Changes'));
+  await form.closed();
+  await form.idle();
+  assert.deepEqual(form.writes(), [{ method: 'PATCH', path: tasksPath + '/1', body: { title: original + '!' } }]);
+  const edited = await form.snapshot();
+  assert.equal(stored(edited, 1).title, original + '!');
+  assert.deepEqual(edited.counters, initial.counters);
+});
+
 mongoTest('GUI task form validation, failures, and locking', async (_t, fixture) => {
   const { service } = await fixture.open();
   await service.createTask({ title: 'Existing task', priority: 'medium', tags: ['ppl'] });
@@ -404,14 +691,19 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   // FORM-04: client-side feedback for each field, with focus on the first invalid field and no request.
   await form.click(pageButton('New Task'));
   await form.opened();
-  await form.click(dialogButton('Create Task'));
+  await js(dialogButton('Create Task') + '.focus()');
+  await form.observeFieldFocus('Title');
+  await key('Enter', 'Enter', 13);
+  await form.settle();
+  assert.deepEqual(await js('window.formFocusError'), { invalid: 'true', error: 'Enter a title.' });
+  assert.equal(await form.status(), '');
+  assert.equal(await form.focused(), 'Title');
+  await form.fill('Title', '   ');
+  await js(dialog + '.querySelector("form").requestSubmit()');
   await form.settle();
   assert.ok(await form.fieldError('Title'));
   assert.equal(await form.focused(), 'Title');
-  await form.fill('Title', '   ');
-  await form.click(dialogButton('Create Task'));
-  await form.settle();
-  assert.ok(await form.fieldError('Title'));
+  assert.equal(await form.status(), 'Enter a title.');
   await form.fill('Title', ' ' + emoji.repeat(201) + ' ');
   assert.match(await form.fieldError('Title'), /201/);
   await form.fill('Title', 'Valid title');
@@ -441,23 +733,47 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   // A failed mutation keeps the form open with the draft and shows a form-level alert.
   await form.choose('Priority', 'high');
   const failed = host.hold('POST', tasksPath);
-  await form.click(dialogButton('Create Task'));
+  await js(control('Priority') + '.focus(); ' + dialog + '.querySelector("form").requestSubmit()');
   await failed.started;
+  assert.equal(await form.focused(), 'Creating…');
+  assert.equal(await js(control('Priority') + '.disabled'), true);
+  await form.pointerClick(control('Priority'));
+  assert.equal(await js(control('Priority') + '.matches(":open")'), false);
+  await js(control('Title') + '.focus()');
+  await key('Tab', 'Tab', 9);
+  assert.equal(await form.focused(), 'Deadline');
+  await form.shiftTab();
+  assert.equal(await form.focused(), 'Title');
+  assert.equal(await js(control('Priority') + '.focus(); document.activeElement === ' + control('Priority')), false);
+  await key(' ', 'Space', 32);
+  assert.equal(await js(control('Priority') + '.matches(":open")'), false);
+  assert.equal(await form.value('Priority'), 'high');
+  assert.deepEqual(form.writes().at(-1).body, { title: 'Valid title', priority: 'high', tags: ['ok'] });
   failed.release(failWrite);
   await waitFor(async () => (await form.formMessage())?.includes('An internal error occurred'), 'form-level failure');
   assert.equal(await js(dialog + '.querySelector(".task-form-message").getAttribute("role")'), 'alert');
   assert.deepEqual([await form.value('Title'), await form.value('Priority'), await form.value('Deadline'), await form.value('Tags')],
     ['Valid title', 'high', '', 'ok']);
   assert.deepEqual(await form.snapshot(), initial);
+  assert.equal(await js(control('Priority') + '.disabled'), false);
+  await js(control('Priority') + '.focus()');
+  await key(' ', 'Space', 32);
+  assert.equal(await js(control('Priority') + '.matches(":open")'), true);
+  await key('Escape', 'Escape', 27);
+  assert.equal(await js(dialog + '?.open'), true);
 
   // A server validation error appears at its field. The response is injected because client checks stop invalid input.
   const rejected = host.hold('POST', tasksPath);
+  await js(dialogButton('Create Task') + '.focus()');
+  await form.observeFieldFocus('Title');
   await form.click(dialogButton('Create Task'));
   await rejected.started;
   rejected.release({ status: 400, body: { ok: false, error: {
     code: 'INVALID_REQUEST', message: 'Title must be a string with 1 to 200 Unicode code points after trimming',
   } } });
   await waitFor(async () => (await form.fieldError('Title'))?.startsWith('Title must be'), 'server title error');
+  assert.deepEqual(await js('window.formFocusError'), { invalid: 'true', error: await form.fieldError('Title') });
+  assert.equal(await form.status(), '');
   assert.equal(await form.formMessage(), null);
   assert.equal(await form.value('Title'), 'Valid title');
   assert.deepEqual(await form.snapshot(), initial);
@@ -682,16 +998,26 @@ mongoTest('GUI task form keyboard, Unicode, and layout', async (_t, fixture) => 
   await form.opened();
   await send('Input.imeSetComposition', { text: '日本語', selectionStart: 3, selectionEnd: 3 });
   const beforeIme = form.writes().length;
-  await key('Enter', 'Enter', 13);
+  // A candidate confirmation sends the key event without inserting a separate carriage return.
+  const imeEnter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...imeEnter });
+  await js(dialog + '.querySelector("form").requestSubmit()');
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...imeEnter });
   await form.settle();
   assert.equal(form.writes().length, beforeIme);
   assert.equal(await js('Boolean(' + dialog + ')'), true);
   await send('Input.insertText', { text: '日本語' });
   assert.equal(await form.value('Title'), '日本語');
   await key('Enter', 'Enter', 13);
+  await send('Input.insertText', { text: 'Second line\nThird line' });
+  await form.settle();
+  assert.equal(await form.value('Title'), '日本語\nSecond line\nThird line');
+  assert.equal(form.writes().length, beforeIme);
+  await js(dialogButton('Create Task') + '.focus()');
+  await key('Enter', 'Enter', 13);
   await form.closed();
   await form.idle();
-  assert.deepEqual(form.writes().at(-1).body, { title: '日本語', priority: 'medium' });
+  assert.deepEqual(form.writes().at(-1).body, { title: '日本語\nSecond line\nThird line', priority: 'medium' });
   console.log('Verified keyboard opening, focus containment and order, Escape, typed dates, Enter submission, and the IME Enter guard.');
 
   // The 200-code-point boundary through the real API, then the 201 rejection.

@@ -8,6 +8,8 @@ const titleLimit = 200;
 const priorities = ['low', 'medium', 'high'];
 const tagBody = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const calendarDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const compositionInsertions = new Set(['insertCompositionText', 'insertFromComposition']);
+const selectionInsertions = new Set(['insertText', 'insertLineBreak', 'insertParagraph', 'insertFromPaste', 'insertFromPasteAsQuotation']);
 
 // The REST error envelope has no field property, so attribute the shared validator's
 // public messages by their subject. Anything else stays a form-level message.
@@ -27,6 +29,82 @@ const serverFieldMessages = [
 export function createDraft(task) {
   if (!task) return { title: '', priority: 'medium', dueDate: '', tags: '' };
   return { title: task.title, priority: task.priority, dueDate: task.dueDate ?? '', tags: task.tags.join(' ') };
+}
+
+/**
+ * Project a stored title to the textarea's native LF line endings.
+ * @param {string} title Exact task title or draft.
+ * @returns {string} Title as displayed and edited by the textarea.
+ */
+export function titleControlValue(title) {
+  return title.replace(/\r\n?/g, '\n');
+}
+
+/**
+ * Apply a verified textarea edit while keeping original line endings outside its range.
+ * @param {string} title Previous draft with its exact line endings.
+ * @param {string} value New textarea value with native LF line endings.
+ * @param {{start: number, end: number, caret: number, inputType: string, data?: string | null}} [edit]
+ *   Selection before the edit, caret after it, and native input metadata.
+ * @returns {string | null} Updated draft, or null if preserving the existing separators cannot be verified.
+ */
+export function applyTitleEdit(title, value, edit) {
+  if (!title.includes('\r')) return value;
+
+  const previous = titleControlValue(title);
+  if (previous === value) return title;
+  if (!edit) return null;
+
+  let { start, end } = edit;
+  const { caret, inputType, data } = edit;
+  if (typeof inputType !== 'string') return null;
+  const composing = compositionInsertions.has(inputType);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > previous.length) return null;
+  if (inputType.startsWith('delete')) {
+    const removed = previous.length - value.length;
+    if (removed <= 0) return null;
+    if (start === end) {
+      // Native deletion supplies the final start even for a word, line or Unicode grapheme.
+      if (!Number.isInteger(caret) || caret < 0 || caret > start || caret + removed < end) return null;
+      if (inputType.endsWith('Backward') && caret + removed !== end) return null;
+      if (inputType.endsWith('Forward') && caret !== start) return null;
+      start = caret;
+      end = caret + removed;
+    }
+    if (end - start !== removed) return null;
+  } else if (!composing && !selectionInsertions.has(inputType)) {
+    // Browser-managed replacements can target text outside the selection, even when beforeinput fires.
+    return null;
+  }
+
+  const replacementEnd = value.length - (previous.length - end);
+  if (!composing && caret !== replacementEnd) return null;
+  if (replacementEnd < start || !value.startsWith(previous.slice(0, start)) || !value.endsWith(previous.slice(end))) return null;
+  const replacement = value.slice(start, replacementEnd);
+  if (typeof data === 'string' && titleControlValue(data) !== replacement) return null;
+
+  // Each CRLF pair occupies one textarea offset. Other UTF-16 code units each occupy one.
+  const original = title.match(/\r\n|[\s\S]/g);
+  const updated = original.slice(0, start).join('') + replacement + original.slice(end).join('');
+  return titleControlValue(updated) === value ? updated : null;
+}
+
+/**
+ * Resolve a native undo or redo against earlier or later raw drafts. The browser can group edits.
+ * @param {{titles: string[], index: number}} history Raw drafts in edit order and the active index.
+ * @param {string} value Textarea value reported by the browser.
+ * @param {-1 | 1} direction Undo or redo direction.
+ * @returns {number} Closest matching index, or -1 when absent or when exact separators are ambiguous.
+ */
+export function findTitleHistoryIndex({ titles, index }, value, direction) {
+  let match = -1;
+  for (let position = index + direction; position >= 0 && position < titles.length; position += direction) {
+    if (titleControlValue(titles[position]) !== value) continue;
+    if (match !== -1 && titles[match] !== titles[position]) return -1;
+    if (match === -1) match = position;
+  }
+  if (match !== -1 && titleControlValue(titles[index]) === value && titles[match] !== titles[index]) return -1;
+  return match;
 }
 
 /**

@@ -3,11 +3,16 @@
  * Layout follows DESIGN.md#page-and-components. Request fields follow docs/API_SPEC.md#task-dto-and-requests.
  */
 import { X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { buildCreateFields, buildEditPatch, createDraft, serverErrorField, validateDraft } from './taskFormFields.js';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  applyTitleEdit, buildCreateFields, buildEditPatch, createDraft, findTitleHistoryIndex, serverErrorField, titleControlValue, validateDraft,
+} from './taskFormFields.js';
 
 const fieldOrder = ['title', 'priority', 'dueDate', 'tags'];
 const unexpectedFailure = { code: 'REQUEST_FAILED', message: 'Could not save the task. Try again.' };
+const skippedTitleEdit = 'This title edit was skipped to preserve existing line endings. Select the text and try again.';
+const titleDragInputTypes = new Set(['deleteByDrag', 'insertFromDrop']);
+const blockedTitleDrag = { kind: 'notice', text: 'Title drag-and-drop is unavailable. Use cut and paste to move text.' };
 
 /** Recognize the physical Enter key even if an IME reports a different key value. */
 function isEnterKey(event) {
@@ -19,6 +24,11 @@ function restoreFocus(opener) {
   if (!(opener instanceof HTMLElement)) return;
   const target = opener.isConnected ? opener : (opener.id ? document.getElementById(opener.id) : null);
   target?.focus();
+}
+
+/** Record the textarea selection before a native edit can move it. */
+function titleSelection(input) {
+  return { start: input.selectionStart, end: input.selectionEnd };
 }
 
 /**
@@ -37,7 +47,9 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
   const editing = mode === 'edit';
   const id = useId();
   const [draft, setDraft] = useState(() => createDraft(editing ? task : null));
+  const [titleEditSkipped, setTitleEditSkipped] = useState(false);
   const [errors, setErrors] = useState({});
+  const [validationFeedback, setValidationFeedback] = useState(null);
   const [message, setMessage] = useState(null);
   const [attempted, setAttempted] = useState(false);
   const [dueDateIncomplete, setDueDateIncomplete] = useState(false);
@@ -49,9 +61,14 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
   const compositionActive = useRef(false);
   const compositionEnter = useRef(false);
   const titleInput = useRef(null);
+  const titleBeforeInput = useRef(null);
+  const titleComposition = useRef(null);
+  // Only titles with non-LF separators need raw snapshots alongside native undo and redo.
+  const titleHistory = useRef(editing && task.title.includes('\r') ? { titles: [task.title], index: 0 } : null);
   const priorityInput = useRef(null);
   const dueDateInput = useRef(null);
   const tagsInput = useRef(null);
+  const submitButton = useRef(null);
   const inputs = { title: titleInput, priority: priorityInput, dueDate: dueDateInput, tags: tagsInput };
 
   // Open as a modal once, start in the title, and return focus after the parent unmounts the form.
@@ -61,6 +78,41 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
     if (!dialog.current.open) dialog.current.showModal();
     titleInput.current.focus();
     return () => restoreFocus(origin);
+  }, []);
+
+  useLayoutEffect(() => {
+    const input = titleInput.current;
+
+    /** Cancel unsupported moves before the browser can delete or insert any title text. */
+    function preventTitleDrag(event) {
+      event.preventDefault();
+      titleBeforeInput.current = null;
+      setMessage(blockedTitleDrag);
+      setValidationFeedback(null);
+    }
+
+    /** Capture native beforeinput metadata, including input types React's onBeforeInput can omit. */
+    function captureTitleEdit(event) {
+      if (titleDragInputTypes.has(event.inputType)) {
+        preventTitleDrag(event);
+        return;
+      }
+      const captured = { event, value: input.value, selection: titleSelection(input) };
+      titleBeforeInput.current = captured;
+      // Some beforeinput events are canceled or have no corresponding input event.
+      setTimeout(() => {
+        if (titleBeforeInput.current === captured) titleBeforeInput.current = null;
+      }, 0);
+    }
+
+    input.addEventListener('dragstart', preventTitleDrag);
+    input.addEventListener('drop', preventTitleDrag);
+    input.addEventListener('beforeinput', captureTitleEdit);
+    return () => {
+      input.removeEventListener('dragstart', preventTitleDrag);
+      input.removeEventListener('drop', preventTitleDrag);
+      input.removeEventListener('beforeinput', captureTitleEdit);
+    };
   }, []);
 
   /** Close on Escape through the same guard as Cancel, except while an IME is composing. */
@@ -77,6 +129,18 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
     document.addEventListener('keydown', listener, true);
     return () => document.removeEventListener('keydown', listener, true);
   }, []);
+
+  // The field's error and its accessible description are in the DOM before focus moves.
+  useLayoutEffect(() => {
+    validationFeedback?.target?.focus();
+  }, [validationFeedback]);
+
+  /** Present field errors and announce the first one if its field already has focus. */
+  function showFieldErrors(found, field) {
+    setErrors(found);
+    const target = inputs[field].current;
+    setValidationFeedback(target === document.activeElement ? { announcement: found[field] } : { target });
+  }
 
   /** Close without saving, unless a save is pending. */
   function requestClose() {
@@ -111,8 +175,59 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
     if (busy) return;
     const next = { ...draft, [name]: value };
     setDraft(next);
+    setValidationFeedback(null);
     if (message?.kind === 'notice') setMessage(null);
     if (attempted) refreshError(name, next, incomplete);
+  }
+
+  /** Apply native title input without guessing which raw line endings an edit touched. */
+  function changeTitle(event) {
+    const input = event.currentTarget;
+    const { value, selectionStart: caret } = input;
+    const { inputType, data, isComposing } = event.nativeEvent;
+    const before = titleBeforeInput.current;
+    titleBeforeInput.current = null;
+    if (busy) return;
+    if (titleDragInputTypes.has(inputType)) {
+      // A non-cancelable browser input still cannot change the raw draft or its history.
+      input.value = titleControlValue(draft.title);
+      setMessage(blockedTitleDrag);
+      setValidationFeedback(null);
+      return;
+    }
+
+    const history = titleHistory.current;
+    const direction = inputType === 'historyUndo' ? -1 : (inputType === 'historyRedo' ? 1 : 0);
+    const composition = isComposing || inputType === 'insertCompositionText' || inputType === 'insertFromComposition'
+      ? titleComposition.current : null;
+    const captured = before && before.event.inputType === inputType && !before.event.defaultPrevented
+      && before.value === titleControlValue(draft.title) ? before : null;
+    const selection = composition?.selection ?? captured?.selection;
+    let updated;
+
+    if (history && direction) {
+      const index = findTitleHistoryIndex(history, value, direction);
+      updated = index === -1 ? null : history.titles[index];
+      if (updated !== null) history.index = index;
+    } else {
+      // Chromium can report only part of a multiline insertion in input.data.
+      updated = applyTitleEdit(composition?.title ?? draft.title, value,
+        selection && { ...selection, caret, inputType, data: captured?.event.data ?? data });
+      if (history && updated !== null && updated !== draft.title) {
+        history.titles.splice(history.index + 1, history.titles.length, updated);
+        history.index++;
+      }
+    }
+
+    if (updated === null) {
+      input.value = titleControlValue(draft.title);
+      input.setSelectionRange(captured?.selection.start ?? caret, captured?.selection.end ?? caret);
+      setTitleEditSkipped(true);
+      setValidationFeedback(null);
+      return;
+    }
+    setTitleEditSkipped(false);
+    change('title', updated);
   }
 
   /** Apply a complete date, or an emptied one, from the native date input. */
@@ -160,6 +275,12 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
   /** Record composition as soon as it starts or ends. */
   function handleComposition(event) {
     compositionActive.current = event.type === 'compositionstart';
+    if (event.target === titleInput.current) {
+      // Every candidate replaces the same original selection, including when an earlier candidate removed a CRLF.
+      titleComposition.current = compositionActive.current
+        ? { title: draft.title, selection: titleSelection(event.target) }
+        : null;
+    }
   }
 
   /** Validate the draft, then send only the approved fields through the shared handler. */
@@ -170,19 +291,22 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
     const { errors: found, values } = validateDraft(draft, { dueDateIncomplete: incomplete });
     setAttempted(true);
     setDueDateIncomplete(incomplete);
-    setErrors(found);
     setMessage(null);
     const firstInvalid = fieldOrder.find(name => found[name]);
     if (firstInvalid) {
-      inputs[firstInvalid].current.focus();
+      showFieldErrors(found, firstInvalid);
       return;
     }
+    setErrors(found);
+    setValidationFeedback(null);
     const fields = editing ? buildEditPatch(task, values) : buildCreateFields(values);
     if (Object.keys(fields).length === 0) {
       setMessage({ kind: 'notice', text: 'No changes to save.' });
       return;
     }
     submitting.current = true;
+    // Before disabling a focused priority picker, keep keyboard focus inside the form.
+    if (document.activeElement === priorityInput.current) submitButton.current.focus();
     setPending(true);
     let outcome;
     try {
@@ -198,8 +322,7 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
     const error = outcome?.error?.message ? outcome.error : unexpectedFailure;
     const field = serverErrorField(error);
     if (field) {
-      setErrors({ [field]: error.message });
-      inputs[field].current.focus();
+      showFieldErrors({ [field]: error.message }, field);
     } else {
       setMessage({ kind: 'error', text: error.message });
     }
@@ -215,7 +338,9 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
   /** Expose a field's error state to assistive technology. */
   const invalid = name => (errors[name] ? true : undefined);
   const busyControl = busy || undefined;
-  const announcement = busy ? (editing ? 'Saving changes…' : 'Creating task…') : (message?.kind === 'notice' ? message.text : '');
+  const announcement = busy
+    ? (editing ? 'Saving changes…' : 'Creating task…')
+    : (validationFeedback?.announcement ?? (message?.kind === 'notice' ? message.text : (titleEditSkipped ? skippedTitleEdit : '')));
   const submitLabel = editing ? (busy ? 'Saving…' : 'Save Changes') : (busy ? 'Creating…' : 'Create Task');
 
   return (
@@ -233,18 +358,20 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
         </div>
         <div className="task-form-field">
           <label htmlFor={fieldId('title')}>Title</label>
-          <input ref={titleInput} id={fieldId('title')} className="task-form-input" type="text" value={draft.title}
-            onChange={event => change('title', event.target.value)} readOnly={busy} required autoComplete="off"
-            aria-invalid={invalid('title')} aria-describedby={describedBy('title', true)} />
+          <textarea ref={titleInput} id={fieldId('title')} className="task-form-input" rows={2}
+            value={titleControlValue(draft.title)} onInput={changeTitle}
+            readOnly={busy} required autoComplete="off"
+            aria-invalid={invalid('title')}
+            aria-describedby={describedBy('title', true) + (titleEditSkipped ? ' ' + fieldId('title-edit-notice') : '')} />
           <p id={fieldId('title') + '-hint'} className="task-form-hint">Up to 200 characters.</p>
+          {titleEditSkipped && <p id={fieldId('title-edit-notice')} className="task-form-message">{skippedTitleEdit}</p>}
           {fieldError('title')}
         </div>
         <div className="task-form-row">
           <div className="task-form-field">
             <label htmlFor={fieldId('priority')}>Priority</label>
-            {/* A select has no read-only state, so a pending save ignores changes instead of disabling it. */}
             <select ref={priorityInput} id={fieldId('priority')} className="task-form-input" value={draft.priority}
-              onChange={event => change('priority', event.target.value)} aria-disabled={busyControl}
+              onChange={event => change('priority', event.target.value)} disabled={busy}
               aria-invalid={invalid('priority')} aria-describedby={describedBy('priority', false)}>
               <option value="low">Low</option>
               <option value="medium">Medium</option>
@@ -286,7 +413,7 @@ export default function TaskFormModal({ mode, task, isSubmitting, onSubmit, onCl
         <p className="sr-only" role="status">{announcement}</p>
         <div className="task-form-actions">
           <button type="button" className="button" aria-disabled={busyControl} onClick={requestClose}>Cancel</button>
-          <button type="submit" className="button button-primary" aria-disabled={busyControl}
+          <button ref={submitButton} type="submit" className="button button-primary" aria-disabled={busyControl}
             onPointerDown={() => { compositionEnter.current = false; }}>
             {submitLabel}
           </button>

@@ -426,7 +426,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 }
 
 .task-form-input[aria-invalid="true"] { border-color: var(--error); }
-.task-form select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.task-form textarea { resize: vertical; }
+.task-form :is(select, textarea):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .task-form[data-busy] .task-form-input { color: var(--muted); }
 .task-form-hint-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; }
 .task-form-hint { color: var(--muted); font-size: .8125rem; }
@@ -437,8 +438,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 .task-form-message-error { color: var(--error); }
 .task-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 
-/* Pending saves keep controls focusable and mark them unavailable without the disabled attribute. */
-.task-form [aria-disabled="true"] { opacity: .55; cursor: default; }
+/* Keep pending buttons focusable while the native select is disabled. */
+.task-form :is([aria-disabled="true"], select:disabled) { opacity: .55; cursor: default; }
 .task-form .button[aria-disabled="true"]:hover { background: var(--surface); }
 .task-form .button-primary[aria-disabled="true"]:hover { background: var(--color-accent); }
 
