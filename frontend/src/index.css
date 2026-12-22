@@ -276,6 +276,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 .task-list-heading h2 { font-size: 1.25rem; }
 .list-message { padding: .9rem 1rem; font-size: .875rem; overflow-wrap: anywhere; }
 .list-message:not(.list-error) { color: var(--muted); }
+.list-message.task-action-success { color: var(--success); }
+.task-status-fallback [role="alert"] { color: var(--error); }
 .list-error .button { margin-top: .65rem; color: var(--color-ink); }
 
 .task-card {
@@ -515,8 +517,15 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 }
 
 .task-action-error { color: var(--error); }
-/* An empty live region stays mounted for announcements but takes no line in the row. */
-.task-action-feedback:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Keep empty live regions mounted for announcements without taking a line. */
+:is(.task-action-feedback, .task-action-success, .task-status-fallback):empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
 /* Delete confirmation (ACT-04). */
 .button-danger, .button-danger:enabled:hover { color: white; }

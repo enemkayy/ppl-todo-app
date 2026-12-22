@@ -4,7 +4,8 @@
  * Presentation: DESIGN.md#task-groups-and-disclosure.
  */
 import { Check, Circle, Ellipsis, Pencil, Trash2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { TaskStatusFeedbackContext } from './TaskStatusFeedbackContext.js';
 
 const unexpectedFailure = 'Could not update the task. Try again.';
 
@@ -28,12 +29,15 @@ const unexpectedFailure = 'Could not update the task. Try again.';
 export default function TaskCardActions({ task, isPending, onSetStatus, onRequestDelete, onEdit }) {
   const { id, status } = task;
   const completed = status === 'completed';
-  // The requested status while this toggle's own request is in flight, used only for feedback text.
-  const [statusRequest, setStatusRequest] = useState(null);
-  const [statusError, setStatusError] = useState(null);
+  const sharedFeedback = useContext(TaskStatusFeedbackContext);
+  const localFeedback = useState(null);
+  const [statusFeedback, setStatusFeedback] = sharedFeedback ?? localFeedback;
+  const attempt = statusFeedback?.taskId === id ? statusFeedback : null;
+  const statusError = attempt?.error;
+  const statusRequest = statusError ? null : attempt?.status ?? null;
   const [menu, setMenu] = useState(null);
   const requesting = useRef(false);
-  const wrapper = useRef(null);
+  const menuArea = useRef(null);
   const trigger = useRef(null);
   const menuList = useRef(null);
   const blocked = isPending || statusRequest !== null;
@@ -49,21 +53,17 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
     items.at(menu.focus === 'last' ? -1 : 0)?.focus();
   }, [menu]);
 
-  // Close the menu when the pointer or focus moves outside this row's actions, without moving focus.
+  // Close on a pointer interaction outside the menu and its button, including on this row's toggle.
   useEffect(() => {
     if (!menu) return;
 
     /** Close when an interaction starts outside the menu and its button. */
     function closeOutside(event) {
-      if (!wrapper.current?.contains(event.target)) setMenu(null);
+      if (!menuArea.current?.contains(event.target)) setMenu(null);
     }
 
     document.addEventListener('pointerdown', closeOutside, true);
-    document.addEventListener('focusin', closeOutside, true);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside, true);
-      document.removeEventListener('focusin', closeOutside, true);
-    };
+    return () => document.removeEventListener('pointerdown', closeOutside, true);
   }, [menu]);
 
   /** List the rendered menu items in visual order. */
@@ -75,9 +75,9 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
   async function toggleStatus() {
     if (blocked || requesting.current) return;
     const next = completed ? 'pending' : 'completed';
+    const request = { taskId: id, status: next };
     requesting.current = true;
-    setStatusRequest(next);
-    setStatusError(null);
+    setStatusFeedback(request);
     let outcome;
     try {
       outcome = await onSetStatus(id, next);
@@ -86,9 +86,11 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
       outcome = null;
     }
     requesting.current = false;
-    setStatusRequest(null);
-    // A refresh failure after a successful change is core's stale-list feedback, not a status failure.
-    if (!outcome?.ok) setStatusError(outcome?.error?.message || unexpectedFailure);
+    // Only this attempt may settle its feedback, even if its row has unmounted.
+    setStatusFeedback(current => {
+      if (current !== request) return current;
+      return outcome?.ok ? null : { ...request, error: outcome?.error?.message || unexpectedFailure };
+    });
   }
 
   /** Open the menu with focus on its first or last item. */
@@ -116,7 +118,7 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
     openMenu(event.key === 'ArrowUp' ? 'last' : 'first');
   }
 
-  /** Move between items, close on Escape, and let Tab leave the menu. */
+  /** Move between items or close on Escape. Tab uses the browser's sequential focus order. */
   function handleMenuKeyDown(event) {
     const items = menuItems();
     const index = items.indexOf(document.activeElement);
@@ -128,9 +130,12 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
       event.preventDefault();
       event.stopPropagation();
       closeMenu();
-    } else if (event.key === 'Tab') {
-      setMenu(null);
     }
+  }
+
+  /** Close once focus leaves the menu and its button, keeping the browser's focus destination. */
+  function handleMenuBlur(event) {
+    if (menu && !event.currentTarget.contains(event.relatedTarget)) setMenu(null);
   }
 
   /**
@@ -148,17 +153,18 @@ export default function TaskCardActions({ task, isPending, onSetStatus, onReques
     : statusRequest && (statusRequest === 'completed' ? 'Completing task…' : 'Reopening task…');
 
   return (
-    <div className="task-card-actions" ref={wrapper}>
+    <div className="task-card-actions">
       <button type="button" id={'task-status-' + id} className="task-status-toggle" role="checkbox"
         aria-checked={completed} aria-label={'Complete task #' + id} title={completed ? 'Reopen task' : 'Mark as completed'}
         aria-disabled={blocked || undefined} aria-busy={statusRequest !== null || undefined}
         aria-describedby={feedback ? feedbackId : undefined} onClick={toggleStatus}>
         <StatusIcon size={19} className={completed ? 'task-done-icon' : 'task-pending-icon'} aria-hidden="true" />
       </button>
-      <div className="task-actions-menu">
+      <div className="task-actions-menu" ref={menuArea} onBlur={handleMenuBlur}>
         <button ref={trigger} type="button" id={triggerId} className="button task-actions-trigger"
           aria-label={'Actions for task #' + id} title="Task actions" aria-haspopup="menu" aria-expanded={menu !== null}
           aria-controls={menu ? menuId : undefined} aria-disabled={isPending || undefined}
+          tabIndex={menu ? -1 : undefined}
           onClick={handleTriggerClick} onKeyDown={handleTriggerKeyDown}>
           <Ellipsis size={17} aria-hidden="true" />
         </button>

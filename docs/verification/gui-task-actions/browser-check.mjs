@@ -90,6 +90,10 @@ const bindings = '(function(){const root=document.querySelector("#root");const k
   + 'if(f.child){const match=find(f.child);if(match)return match;}}}return find(root[key].stateNode.current)})()';
 const deleteDialog = 'document.querySelector("dialog.delete-task-dialog")';
 const formDialog = 'document.querySelector("dialog.task-form-dialog")';
+const completedToggle = 'document.getElementById("completed-toggle")';
+const fallback = 'document.querySelector(".task-status-fallback")';
+const success = 'document.querySelector(".task-action-success")';
+const internalError = 'An internal error occurred';
 
 /** Find a task row by its visible numeric ID. */
 const row = id => '[...document.querySelectorAll(".task-card")].find(row => row.querySelector(".task-id").textContent === '
@@ -117,6 +121,9 @@ function actionDriver(chrome, host, fixture) {
     idle: () => waitFor(() => js('!' + bindings + '.isLoading && ' + bindings + '.pendingOperation === null'), 'idle list'),
     /** Read one value from the shared task-view bindings. */
     view: expression => js(bindings + '.' + expression),
+    /** Capture the current view, both pages, and the disclosure for transition checks. */
+    presentationState: () => js('(() => { const v = ' + bindings + '; return { kind: v.viewKind, criteria: v.criteria,'
+      + ' pending: v.groups.pending.page, completed: v.groups.completed.page, expanded: v.completedExpanded }; })()'),
     /** Name the focused element by its ID or accessible label. */
     focused: () => js('document.activeElement?.id || document.activeElement?.getAttribute("aria-label") || null'),
     /** Click an element found by a page expression. */
@@ -146,11 +153,14 @@ function actionDriver(chrome, host, fixture) {
       }));
     },
 
+    /** Change the console draft through its native input event. */
+    changeCommand: command => js('(() => { const input = document.querySelector("#tasklang-command");'
+      + ' Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ' + q(command) + ');'
+      + ' input.dispatchEvent(new Event("input", { bubbles: true })); })()'),
+
     /** Start a TaskLang command through the console without waiting for its result. */
     async execute(command) {
-      await js('(() => { const input = document.querySelector("#tasklang-command");'
-        + ' Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, ' + q(command) + ');'
-        + ' input.dispatchEvent(new Event("input", { bubbles: true })); })()');
+      await helpers.changeCommand(command);
       await js('document.querySelector(".command-actions .button-primary").click()');
     },
 
@@ -413,7 +423,13 @@ mongoTest('GUI task actions: menu keyboard, dismissal, and Edit delegation', asy
   await waitFor(async () => await focusedItem() === 'Delete', 'last item focus');
   await act.press('Tab', 'Tab', 9);
   await waitFor(async () => !(await js('Boolean(' + menu(1) + ')')), 'menu closed by Tab');
-  assert.notEqual(await act.focused(), 'task-actions-1');
+  const tabFocus = await act.focused();
+  await js(trigger(1) + '.focus()');
+  await act.press('ArrowDown', 'ArrowDown', 40);
+  await waitFor(async () => await focusedItem() === 'Edit', 'first item focus');
+  await act.press('Tab', 'Tab', 9, 8);
+  await waitFor(async () => !(await js('Boolean(' + menu(1) + ')')), 'menu closed by Shift+Tab');
+  const shiftTabFocus = await act.focused();
 
   // A pointer opens the menu. Clicking the button again or anywhere outside closes it.
   await act.openMenu(2);
@@ -428,6 +444,29 @@ mongoTest('GUI task actions: menu keyboard, dismissal, and Edit delegation', asy
   await act.openMenu(1);
   await js(trigger(2) + '.focus()');
   await waitFor(async () => !(await js('Boolean(' + menu(1) + ')')), 'menu closed by focus leaving');
+  await act.openMenu(1);
+  await js(toggle(1) + '.focus()');
+  const sameRowFocus = { open: await js('Boolean(' + menu(1) + ')'), focused: await act.focused() };
+  await js(trigger(2) + '.focus()');
+  await act.openMenu(1);
+  // Press the status toggle and release outside it to test pointer dismissal without activating a PATCH.
+  const position = await js('(() => { const box = ' + toggle(1) + '.getBoundingClientRect();'
+    + ' return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; })()');
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...position });
+  const sameRowPointer = { open: await js('Boolean(' + menu(1) + ')'), focused: await act.focused() };
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, x: 2, y: 2 });
+  await js(trigger(2) + '.focus()');
+
+  // Delete activation by keyboard focuses Cancel, then Escape returns to the menu button.
+  await js(trigger(1) + '.focus()');
+  await act.press('ArrowUp', 'ArrowUp', 38);
+  await waitFor(async () => await focusedItem() === 'Delete', 'Delete focus');
+  await act.key('Enter', 'Enter', 13);
+  await waitFor(() => js(deleteDialog + '?.open === true'), 'keyboard delete confirmation');
+  assert.equal(await js('document.activeElement === ' + deleteButton('Cancel')), true);
+  await act.press('Escape', 'Escape', 27);
+  await waitFor(async () => !(await js('Boolean(' + deleteDialog + ')')), 'closed delete confirmation');
+  assert.equal(await act.focused(), 'task-actions-1');
   await act.settle();
   assert.equal(host.traffic.length, trafficBefore);
   assert.deepEqual(await act.snapshot(), initial);
@@ -439,6 +478,7 @@ mongoTest('GUI task actions: menu keyboard, dismissal, and Edit delegation', asy
   await waitFor(async () => await focusedItem() === 'Edit', 'Edit focus');
   await act.key('Enter', 'Enter', 13);
   await waitFor(() => js(formDialog + '?.open === true'), 'edit form');
+  assert.equal(await js('document.activeElement === ' + formDialog + '.querySelector("textarea")'), true);
   assert.equal(await js('document.querySelectorAll("dialog").length'), 1);
   assert.equal(await js(formDialog + '.querySelector("h2").textContent.trim()'), 'Edit Task #1');
   const fields = await js('[...' + formDialog + '.querySelectorAll(".task-form-input")].map(input => input.value)');
@@ -476,6 +516,11 @@ mongoTest('GUI task actions: menu keyboard, dismissal, and Edit delegation', asy
     await act.press('Escape', 'Escape', 27);
   }
   console.log('Verified Edit delegation to the existing form by keyboard and pointer, and unchanged create behavior.');
+  assert.deepEqual({ tabFocus, shiftTabFocus, sameRowFocus, sameRowPointer }, {
+    tabFocus: 'task-status-2', shiftTabFocus: 'task-status-1',
+    sameRowFocus: { open: false, focused: 'task-status-1' },
+    sameRowPointer: { open: false, focused: 'task-status-1' },
+  });
 }, { timeout: 60_000 });
 
 mongoTest('GUI task actions: delete confirmation, failures, and refresh', async (_t, fixture) => {
@@ -562,19 +607,27 @@ mongoTest('GUI task actions: delete confirmation, failures, and refresh', async 
   console.log('Verified a preserved dialog and view after failure, blocked duplicates and closing, and one targeted deletion.');
 
   // A successful deletion followed by a failed refresh closes the dialog and leaves core's stale-list retry.
+  const beforeStaleDelete = await act.snapshot();
+  const beforeStaleDeleteTraffic = host.traffic.length;
   const read = host.hold('GET', tasksPath);
   await act.openDelete(3);
   await act.click(deleteButton('Delete Task'));
   await read.started;
   await waitFor(async () => !(await js('Boolean(' + deleteDialog + ')')), 'closed on success');
+  const deletionWhileRefreshing = await js(success + '?.textContent ?? null');
   read.release(failRead);
   await waitFor(() => js('document.querySelector(".list-error")?.textContent.includes("The task list may be out of date.") ?? false'),
     'stale list');
   await act.idle();
   assert.equal(await js('document.querySelector(".list-error").textContent.includes("delete")'), false);
-  assert.equal(storedTasks(await act.snapshot()).some(task => task.id === 3), false);
+  assert.deepEqual(host.traffic.slice(beforeStaleDeleteTraffic), ['DELETE ' + tasksPath + '/3', 'GET ' + tasksPath]);
+  assert.deepEqual(act.writes().at(-1), { method: 'DELETE', path: tasksPath + '/3' });
+  const staleDelete = await act.snapshot();
+  assert.deepEqual(staleDelete, { ...beforeStaleDelete, tasks: beforeStaleDelete.tasks.filter(task => task.id !== 3) });
   assert.equal(await js('Boolean(' + row(3) + ')'), true);
   assert.equal(await act.focused(), 'task-actions-3');
+  const deletionAfterFailure = await js(success + '?.textContent ?? null');
+  await act.assertAllAtStart();
   const writesBeforeRetry = act.writes().length;
   const trafficBeforeRetry = host.traffic.length;
   await act.click(pageButton('Retry task list'));
@@ -583,8 +636,268 @@ mongoTest('GUI task actions: delete confirmation, failures, and refresh', async 
   assert.deepEqual(host.traffic.slice(trafficBeforeRetry), ['GET ' + tasksPath]);
   assert.equal(act.writes().length, writesBeforeRetry);
   assert.equal(await js('Boolean(document.querySelector(".list-error"))'), false);
+  assert.deepEqual(await act.snapshot(), staleDelete);
+  await act.assertAllAtStart();
+  assert.deepEqual([deletionWhileRefreshing, deletionAfterFailure, await js(success + '?.textContent ?? null')],
+    Array(3).fill('Deleted task #3.'));
   console.log('Verified close-on-success with a failed refresh, the stale-list message, and the read-only retry.');
 }, { timeout: 60_000 });
+
+for (const navigation of ['pagination', 'Completed disclosure']) {
+  mongoTest('GUI task actions: status failure across ' + navigation, async (_t, fixture) => {
+    const { service } = await fixture.open();
+    for (let id = 1; id <= 12; id++) {
+      const task = await service.createTask({ title: 'Task ' + id, priority: 'medium' });
+      if (navigation === 'Completed disclosure') await service.updateTaskStatus(task.id, 'completed');
+    }
+    const host = await fixtureServer(fixture, service);
+    const chrome = await browser(fixture, { binary, artifacts });
+    const { js, send } = chrome;
+    const act = actionDriver(chrome, host, fixture);
+    const id = 12;
+    const other = 11;
+    const pagingPending = navigation === 'pagination';
+    const nextStatus = pagingPending ? 'completed' : 'pending';
+    const pendingText = pagingPending ? 'Completing task' : 'Reopening task';
+    const errorPrefix = pagingPending ? 'Could not complete task' : 'Could not reopen task';
+    const group = pagingPending ? 'Pending' : 'Completed';
+    const pageOne = 'document.querySelector("[aria-label=\'' + group + ' page 1\']")';
+    const pageTwo = 'document.querySelector("[aria-label=\'' + group + ' page 2\']")';
+    const stateOnPageTwo = { kind: 'filtered', criteria: pagingPending
+      ? { status: 'pending', priority: 'medium' } : { priority: 'medium' },
+    pending: pagingPending ? 2 : 1, completed: pagingPending ? 1 : 2, expanded: !pagingPending };
+
+    await send('Page.navigate', { url: host.url });
+    await waitFor(() => js('Boolean(document.querySelector("#tasks-title"))'), 'dashboard mounted');
+    await act.idle();
+    await act.run(pagingPending ? 'filter pending @medium' : 'filter @medium', 'Found 12 tasks.');
+    if (!pagingPending) await act.click(completedToggle);
+    await act.click(pageTwo);
+    await waitFor(() => js('Boolean(' + toggle(id) + ')'), 'task on page two');
+    assert.deepEqual(await act.presentationState(), stateOnPageTwo);
+    const before = await act.snapshot();
+    const trafficBefore = host.traffic.length;
+    const patch = host.hold('PATCH', tasksPath + '/' + id);
+    await act.click(toggle(id));
+    await patch.started;
+    assert.equal(await act.feedbackText(id), pendingText + '…');
+
+    const hideRow = pagingPending ? pageOne : completedToggle;
+    const revealRow = pagingPending ? pageTwo : completedToggle;
+    await act.click(hideRow);
+    await waitFor(() => js(toggle(id) + ' === null'), 'task unmounted during PATCH');
+    const viewWhileHidden = await act.presentationState();
+    assert.deepEqual(viewWhileHidden, pagingPending ? { ...stateOnPageTwo, pending: 1 } : { ...stateOnPageTwo, expanded: false });
+    const hiddenPending = await js(fallback + '?.textContent ?? null');
+
+    await act.click(revealRow);
+    await waitFor(() => js('Boolean(' + toggle(id) + ')'), 'task remounted during PATCH');
+    const returnedPending = await act.feedbackText(id);
+    const busyAfterRemount = await js(toggle(id) + '.getAttribute("aria-busy")');
+    assert.equal(await act.feedbackText(other), '');
+    assert.equal(await js(toggle(id) + '.getAttribute("aria-checked")'), String(!pagingPending));
+    assert.equal(await js(fallback + '?.textContent ?? ""'), '');
+    await act.click(toggle(id));
+    await js(hideRow + '.focus()');
+    await act.key('Enter', 'Enter', 13);
+    await waitFor(() => js(toggle(id) + ' === null'), 'task unmounted before PATCH failure');
+    const focusBeforeFailure = await act.focused();
+    patch.release(failWrite);
+    await act.idle();
+    assert.deepEqual(await act.presentationState(), viewWhileHidden);
+    assert.equal(await act.focused(), focusBeforeFailure);
+    const hiddenFailure = await js(fallback + '?.querySelector("[role=alert]")?.textContent ?? null');
+
+    await act.click(revealRow);
+    await waitFor(() => js('Boolean(' + toggle(id) + ')'), 'task remounted after PATCH failure');
+    const returnedFailure = await act.feedbackText(id);
+    const describedBy = await js(toggle(id) + '.getAttribute("aria-describedby")');
+    assert.deepEqual(await act.presentationState(), stateOnPageTwo);
+    assert.equal(await js(toggle(id) + '.getAttribute("aria-checked")'), String(!pagingPending));
+    assert.equal(await act.feedbackText(other), '');
+    assert.equal(await js(fallback + '?.textContent ?? ""'), '');
+    assert.deepEqual(host.traffic.slice(trafficBefore), ['PATCH ' + tasksPath + '/' + id]);
+    assert.deepEqual(act.writes(), [{ method: 'PATCH', path: tasksPath + '/' + id, body: { status: nextStatus } }]);
+    assert.deepEqual(await act.snapshot(), before);
+    assert.deepEqual({ hiddenPending, returnedPending, busyAfterRemount, hiddenFailure, returnedFailure, describedBy }, {
+      hiddenPending: pendingText + ' #' + id + '…', returnedPending: pendingText + '…', busyAfterRemount: 'true',
+      hiddenFailure: errorPrefix + ' #' + id + '. ' + internalError, returnedFailure: internalError,
+      describedBy: 'task-status-' + id + '-feedback',
+    });
+  }, { timeout: 60_000 });
+}
+
+for (const nextStatus of ['completed', 'pending']) {
+  mongoTest('GUI task actions: committed ' + nextStatus + ' status with a failed refresh', async (_t, fixture) => {
+    const { service } = await fixture.open();
+    const status = nextStatus === 'completed' ? 'pending' : 'completed';
+    const task = await service.createTask({ title: 'Change status', priority: 'high', tags: ['team'], dueDate: '2027-03-01' });
+    await service.createTask({ title: 'Keep status', priority: 'low' });
+    if (status === 'completed') await service.updateTaskStatus(task.id, status);
+    const host = await fixtureServer(fixture, service);
+    const chrome = await browser(fixture, { binary, artifacts });
+    const { js, send } = chrome;
+    const act = actionDriver(chrome, host, fixture);
+    const id = task.id;
+
+    await send('Page.navigate', { url: host.url });
+    await waitFor(() => js('Boolean(document.querySelector("#tasks-title"))'), 'dashboard mounted');
+    await act.idle();
+    await act.run('filter ' + status + ' @high', 'Found 1 task.');
+    const before = await act.snapshot();
+    const requestStart = host.traffic.length;
+    const refresh = host.hold('GET', tasksPath);
+    await act.click(toggle(id));
+    await refresh.started;
+    await waitFor(() => act.view('pendingOperation === null'), 'settled PATCH while GET is held');
+    const whileRefreshing = await js(success + '?.textContent ?? null');
+    refresh.release(failRead);
+    await act.idle();
+    await act.assertAllAtStart();
+    assert.equal(await act.view('stale'), true);
+    assert.match(await js('document.querySelector(".list-error").textContent'), /The task list may be out of date/);
+    assert.equal(await act.feedbackText(id), status === 'pending' ? '' : null);
+    assert.equal((await act.view('collection')).find(entry => entry.id === id).status, status);
+    if (status === 'completed') await act.click(completedToggle);
+    assert.equal(await js(toggle(id) + '.getAttribute("aria-checked")'), String(status === 'completed'));
+    const afterFailure = await js(success + '?.textContent ?? null');
+    const after = await act.snapshot();
+    assert.deepEqual(storedTasks(after), storedTasks(before).map(entry => entry.id === id ? { ...entry, status: nextStatus } : entry));
+    assert.deepEqual(after.tasks.filter(entry => entry.id !== id), before.tasks.filter(entry => entry.id !== id));
+    assert.deepEqual(after.counters, before.counters);
+    assert.deepEqual(host.traffic.slice(requestStart), ['PATCH ' + tasksPath + '/' + id, 'GET ' + tasksPath]);
+    assert.deepEqual(act.writes(), [{ method: 'PATCH', path: tasksPath + '/' + id, body: { status: nextStatus } }]);
+
+    const viewAtRetry = await act.presentationState();
+    const retryStart = host.traffic.length;
+    await act.click(pageButton('Retry task list'));
+    await act.idle();
+    assert.deepEqual(host.traffic.slice(retryStart), ['GET ' + tasksPath]);
+    assert.equal(await act.view('stale'), false);
+    assert.equal(await js('document.querySelector(".list-error")'), null);
+    assert.deepEqual(await act.presentationState(), viewAtRetry);
+    assert.deepEqual(await act.snapshot(), after);
+    assert.equal((await act.view('collection')).find(entry => entry.id === id).status, nextStatus);
+    if (nextStatus === 'completed') await act.click(completedToggle);
+    assert.equal(await js(toggle(id) + '.getAttribute("aria-checked")'), String(nextStatus === 'completed'));
+    assert.deepEqual([whileRefreshing, afterFailure, await js(success + '?.textContent ?? null')],
+      Array(3).fill((nextStatus === 'completed' ? 'Completed' : 'Reopened') + ' task #' + id + '.'));
+  }, { timeout: 60_000 });
+}
+
+for (const [command, message] of [['done', 'Completed'], ['reopen', 'Reopened'], ['remove', 'Removed']]) {
+  mongoTest('GUI task actions: TaskLang ' + command + ' supersedes earlier feedback', async (_t, fixture) => {
+    const { service } = await fixture.open();
+    for (let id = 1; id <= 12; id++) await service.createTask({ title: 'Task ' + id });
+    const host = await fixtureServer(fixture, service);
+    const chrome = await browser(fixture, { binary, artifacts });
+    const { js, send } = chrome;
+    const act = actionDriver(chrome, host, fixture);
+    const id = 12;
+    const guiSucceeded = command === 'reopen';
+    const input = command + ' ' + id;
+    /** Read the GUI mutation confirmation. */
+    const actionSuccess = () => js(success + '.textContent');
+    /** Read the status error for an offscreen row. */
+    const offscreenError = () => js(fallback + '.textContent');
+    const pageTwo = 'document.querySelector("[aria-label=\'Pending page 2\']")';
+    const consoleFeedback = 'document.getElementById("command-feedback")';
+
+    await send('Page.navigate', { url: host.url });
+    await waitFor(() => js('Boolean(' + toggle(1) + ')'), 'seeded tasks');
+    await act.idle();
+    const initial = await act.snapshot();
+    await act.click(pageTwo);
+    const patch = host.hold('PATCH', tasksPath + '/' + id);
+    await act.click(toggle(id));
+    await patch.started;
+
+    if (command === 'done') {
+      // Analyze is allowed during the held PATCH and cannot settle its pending feedback.
+      await act.changeCommand(input);
+      await act.click(pageButton('Analyze'));
+      await waitFor(() => js(consoleFeedback + '.textContent.includes("Analysis passed.")'), 'finished Analyze');
+      assert.equal(await act.feedbackText(id), 'Completing task…');
+      assert.equal(await js(toggle(id) + '.getAttribute("aria-busy")'), 'true');
+      assert.deepEqual(await act.snapshot(), initial);
+    }
+
+    patch.release(guiSucceeded ? undefined : failWrite);
+    await act.idle();
+    if (guiSucceeded) {
+      assert.equal(await actionSuccess(), 'Completed task #12.');
+    } else {
+      assert.equal(await act.feedbackText(id), internalError);
+      assert.deepEqual(await act.snapshot(), initial);
+    }
+
+    if (command === 'done') {
+      await act.run('list', 'Found 12 tasks.');
+      assert.match(await offscreenError(), /Could not complete task #12/);
+      await act.run('done 11', 'Completed task #11.');
+      assert.match(await offscreenError(), /Could not complete task #12/);
+    } else if (command === 'remove') {
+      const failing = host.hold('POST', execute);
+      await act.execute(input);
+      await failing.started;
+      failing.release(failWrite);
+      await act.feedback('Execute failed');
+      assert.equal(await act.feedbackText(id), internalError);
+      assert.deepEqual(await act.snapshot(), initial);
+    }
+
+    await act.run('show 12', 'Found task #12.');
+    assert.equal(await act.feedbackText(id), guiSucceeded ? '' : internalError);
+    assert.equal(await actionSuccess(), guiSucceeded ? 'Completed task #12.' : '');
+    const beforeExecute = await act.snapshot();
+    const trafficStart = host.traffic.length;
+    const mutation = host.hold('POST', execute);
+    const refresh = guiSucceeded ? host.hold('GET', tasksPath) : null;
+    await act.execute(input);
+    await mutation.started;
+    assert.equal(await act.feedbackText(id), guiSucceeded ? '' : internalError);
+    assert.equal(await actionSuccess(), guiSucceeded ? 'Completed task #12.' : '');
+    if (guiSucceeded) await act.changeCommand('list');
+    mutation.release();
+
+    let successWhileRefreshing = '';
+    let successAfterFailedRefresh = '';
+    if (refresh) {
+      await refresh.started;
+      await waitFor(() => js(consoleFeedback + '.textContent === ""'), 'stale Execute output discarded');
+      successWhileRefreshing = await actionSuccess();
+      refresh.release(failRead);
+      await act.idle();
+      assert.equal(await act.view('stale'), true);
+      assert.equal((await act.view('collection')).find(task => task.id === id).status, 'completed');
+      successAfterFailedRefresh = await actionSuccess();
+      await act.click(pageButton('Retry task list'));
+      await act.idle();
+      assert.equal(await act.view('stale'), false);
+    } else {
+      await act.feedback(message + ' task #12.');
+    }
+
+    await act.assertAllAtStart();
+    const afterExecute = await act.snapshot();
+    const expected = storedTasks(beforeExecute).filter(task => command !== 'remove' || task.id !== id)
+      .map(task => task.id === id ? { ...task, status: guiSucceeded ? 'pending' : 'completed' } : task);
+    assert.deepEqual(storedTasks(afterExecute), expected);
+    assert.deepEqual(afterExecute.counters, beforeExecute.counters);
+    assert.deepEqual(host.traffic.slice(trafficStart), ['POST ' + execute, 'GET ' + tasksPath, ...(refresh ? ['GET ' + tasksPath] : [])]);
+    assert.deepEqual(act.writes(), [{ method: 'PATCH', path: tasksPath + '/' + id, body: { status: 'completed' } }]);
+    const fallbackAfterMutation = await offscreenError();
+    if (command !== 'remove') {
+      await act.run('show 12', 'Found task #12.');
+      assert.equal(await js(toggle(id) + '.getAttribute("aria-checked")'), String(command === 'done'));
+    }
+    assert.deepEqual({ fallbackAfterMutation, inline: await act.feedbackText(id), success: await actionSuccess(),
+      successWhileRefreshing, successAfterFailedRefresh }, {
+      fallbackAfterMutation: '', inline: command === 'remove' ? null : '', success: '',
+      successWhileRefreshing: '', successAfterFailedRefresh: '',
+    });
+  }, { timeout: 60_000 });
+}
 
 mongoTest('GUI task actions: shared state, TaskLang, and views', async (_t, fixture) => {
   const { service } = await fixture.open();

@@ -121,9 +121,10 @@ function ListFeedback({ isLoading, hasResults, stale, listError, retry }) {
  * @param {import('react').ReactNode} [props.newTaskControl] The single New Task control. It moves to the toolbar's
  *   slot when the toolbar is integrated, so render it in one place only.
  * @param {(task: object) => import('react').ReactNode} [props.renderTaskActions] Actions for one task row.
+ * @param {import('react').ReactNode} [props.actionFeedback] Feedback for row actions that belongs at list level.
  * @returns {import('react').ReactElement} Task list and view controls.
  */
-export default function TaskList({ taskView, newTaskControl, renderTaskActions }) {
+export default function TaskList({ taskView, newTaskControl, renderTaskActions, actionFeedback }) {
   const { viewKind, returnToAll, hasResults, criteria } = taskView;
   return (
     <section className="task-list" aria-labelledby="tasks-title">
@@ -145,6 +146,7 @@ export default function TaskList({ taskView, newTaskControl, renderTaskActions }
           </div>
         )}
       </div>
+      {actionFeedback}
       <ListFeedback {...taskView} />
       {hasResults && <TaskResults taskView={taskView} renderTaskActions={renderTaskActions} />}
     </section>
