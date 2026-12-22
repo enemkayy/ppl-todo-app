@@ -325,8 +325,8 @@ mongoTest('Todo++ completed task presentation', async (_t, fixture) => {
       + ' decoration: style(".task-name span:last-child").textDecorationLine,'
       + ' id: style(".task-id").color, metadata: style(".task-metadata").color,'
       + ' statusText: row.querySelector(".task-status").textContent, badge: colors(".task-status"),'
-      + ' indicator: colors(".task-card > svg"),'
-      + ' decorativeIndicator: row.querySelector(".task-card > svg").getAttribute("aria-hidden"),'
+      + ' indicator: colors(".task-status-toggle > svg"),'
+      + ' decorativeIndicator: row.querySelector(".task-status-toggle > svg").getAttribute("aria-hidden"),'
       + ' tag: colors(".task-tag"), priority: colors(".priority") }; })()');
   }
 

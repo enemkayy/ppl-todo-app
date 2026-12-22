@@ -99,8 +99,11 @@ function pageButton(text) {
   return '[...document.querySelectorAll("button")].find(b => b.textContent.trim() === ' + q(text) + ')';
 }
 
-/** Find a task row's temporary Edit control by its accessible name. */
-const editButton = id => 'document.querySelector(' + q('button[aria-label="Edit task #' + id + '"]') + ')';
+/** Find a task row's action menu button by its accessible name. Edit opens from this menu (ACT-03). */
+const actionsButton = id => 'document.querySelector(' + q('button[aria-label="Actions for task #' + id + '"]') + ')';
+/** Find the Edit item of a task row's open action menu. */
+const editMenuItem = id => '[...(document.getElementById(' + q('task-actions-' + id + '-menu')
+  + ')?.querySelectorAll("[role=menuitem]") ?? [])].find(item => item.textContent.trim() === "Edit")';
 
 /** Bind page helpers to one browser and fixture server. */
 function formDriver(chrome, host, fixture) {
@@ -159,6 +162,12 @@ function formDriver(chrome, host, fixture) {
 
     /** Click an element found by a page expression. */
     click: expression => js(expression + '.click()'),
+    /** Open the edit form for one task through its row action menu. */
+    async openEdit(id) {
+      await js(actionsButton(id) + '.click()');
+      await waitFor(() => js('Boolean(' + editMenuItem(id) + ')'), 'action menu for task #' + id);
+      await js(editMenuItem(id) + '.click()');
+    },
     /** Send a pointer click through Chromium so native control activation is exercised. */
     async pointerClick(expression) {
       const center = await js('(() => { const { x, y, width, height } = ' + expression
@@ -253,7 +262,8 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   // FORM-01: one New Task control in the task-list heading opens the modal in create mode.
   assert.equal(await js('[...document.querySelectorAll("button")].filter(b => b.textContent.trim() === "New Task").length'), 1);
   assert.equal(await js('Boolean(document.querySelector(".task-list-heading").contains(' + pageButton('New Task') + '))'), true);
-  assert.equal(await js('Boolean(' + editButton(1) + ')'), true);
+  assert.equal(await js('Boolean(' + actionsButton(1) + ')'), true);
+  assert.equal(await js('document.querySelectorAll(".task-card .task-edit-trigger, .task-card [aria-label^=\'Edit task\']").length'), 0);
   await js('window.scrollTo(0, 0)');
   await screenshot('task-list-form-controls-desktop');
   await js(pageButton('New Task') + '.focus()');
@@ -303,7 +313,9 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   console.log('Verified New Task, create defaults, full and title-only create bodies, persistence, view reset, and focus return.');
 
   // FORM-03: edit starts from the task and sends only changed fields.
-  await js(editButton(1) + '.focus()');
+  await js(actionsButton(1) + '.focus()');
+  await key('Enter', 'Enter', 13);
+  await waitFor(() => js('document.activeElement === ' + editMenuItem(1)), 'Edit menu item focus');
   await key('Enter', 'Enter', 13);
   await form.opened();
   assert.equal(await js(dialog + '.querySelector("h2").textContent.trim()'), 'Edit Task #1');
@@ -318,10 +330,10 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path: tasksPath + '/1', body: { title: 'Prepare final slides', priority: 'medium' } });
   assert.deepEqual(stored(await form.snapshot(), 1),
     { title: 'Prepare final slides', status: 'pending', priority: 'medium', dueDate: '2027-03-01', tags: ['school', 'demo'] });
-  assert.equal(await form.focused(), 'Edit task #1');
+  assert.equal(await form.focused(), 'Actions for task #1');
 
   // Clear the deadline and the tags explicitly.
-  await form.click(editButton(1));
+  await form.openEdit(1);
   await form.opened();
   await form.click(dialogButton('Clear deadline'));
   assert.equal(await form.value('Deadline'), '');
@@ -337,7 +349,7 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   // An unchanged edit sends nothing and keeps the form open.
   const unchanged = await form.snapshot();
   const writesBefore = form.writes().length;
-  await form.click(editButton(2));
+  await form.openEdit(2);
   await form.opened();
   await form.fill('Title', '  Present Todo++ demo ');
   await form.click(dialogButton('Save Changes'));
@@ -359,7 +371,7 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
   // A selected completed task stays editable and keeps its status.
   await form.run('done 2', 'Completed task #2.');
   await form.run('show 2', 'Found task #2.');
-  await form.click(editButton(2));
+  await form.openEdit(2);
   await form.opened();
   await form.fill('Title', 'Presented Todo++ demo');
   await form.click(dialogButton('Save Changes'));
@@ -370,7 +382,7 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
 
   // TaskLang creation followed by GUI editing and a TaskLang read-back.
   await form.run('add "Ôn tập môn PPL" @low #ppl due 2027-02-14', 'Added task #4.');
-  await form.click(editButton(4));
+  await form.openEdit(4);
   await form.opened();
   assert.deepEqual([await form.value('Title'), await form.value('Priority'), await form.value('Deadline'), await form.value('Tags')],
     ['Ôn tập môn PPL', 'low', '2027-02-14', 'ppl']);
@@ -388,7 +400,7 @@ mongoTest('GUI task form create and edit', async (_t, fixture) => {
 
   // TaskLang editing followed by GUI editing starts from the values TaskLang stored.
   await form.run('edit 4 @high no due', 'Updated task #4.');
-  await form.click(editButton(4));
+  await form.openEdit(4);
   await form.opened();
   assert.deepEqual([await form.value('Title'), await form.value('Priority'), await form.value('Deadline'), await form.value('Tags')],
     ['Ôn tập môn PPL', 'high', '', 'ppl exam']);
@@ -416,7 +428,7 @@ mongoTest('GUI task form preserves REST-created multiline titles', async (_t, fi
   const { js, key, send } = chrome;
   const form = formDriver(chrome, host, fixture);
   await send('Page.navigate', { url: host.url });
-  await waitFor(() => js('Boolean(' + editButton(2) + ')'), 'REST-created task list');
+  await waitFor(() => js('Boolean(' + actionsButton(2) + ')'), 'REST-created task list');
   await form.idle();
 
   for (const [index, title] of titles.entries()) {
@@ -424,7 +436,7 @@ mongoTest('GUI task form preserves REST-created multiline titles', async (_t, fi
     const path = tasksPath + '/' + id;
     const initial = await form.snapshot();
     const beforeEdit = form.writes().length;
-    await form.click(editButton(id));
+    await form.openEdit(id);
     await form.opened();
     assert.equal(await form.value('Title'), 'First line\nSecond line');
     await form.click(dialogButton('Save Changes'));
@@ -440,7 +452,7 @@ mongoTest('GUI task form preserves REST-created multiline titles', async (_t, fi
     assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path, body: { priority: 'high' } });
     assert.equal(stored(await form.snapshot(), id).title, title);
 
-    await form.click(editButton(id));
+    await form.openEdit(id);
     await form.opened();
     await form.fill('Tags', 'review');
     await form.click(dialogButton('Save Changes'));
@@ -449,7 +461,7 @@ mongoTest('GUI task form preserves REST-created multiline titles', async (_t, fi
     assert.deepEqual(form.writes().at(-1), { method: 'PATCH', path, body: { tags: ['review'] } });
     assert.equal(stored(await form.snapshot(), id).title, title);
 
-    await form.click(editButton(id));
+    await form.openEdit(id);
     await form.opened();
     await js(control('Title') + '.setSelectionRange(' + control('Title') + '.value.length, ' + control('Title') + '.value.length)');
     await send('Input.insertText', { text: '!' });
@@ -478,8 +490,8 @@ for (const edit of [
     const { js, key, send } = chrome;
     const form = formDriver(chrome, host, fixture);
     await send('Page.navigate', { url: host.url });
-    await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
-    await form.click(editButton(1));
+    await waitFor(() => js('Boolean(' + actionsButton(1) + ')'), 'REST-created task');
+    await form.openEdit(1);
     await form.opened();
     const title = control('Title');
     await js(`(() => {
@@ -521,8 +533,8 @@ mongoTest('GUI multiline title: replacement, native history, paste input, and un
   const { js, send } = chrome;
   const form = formDriver(chrome, host, fixture);
   await send('Page.navigate', { url: host.url });
-  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
-  await form.click(editButton(1));
+  await waitFor(() => js('Boolean(' + actionsButton(1) + ')'), 'REST-created task');
+  await form.openEdit(1);
   await form.opened();
   const title = control('Title');
 
@@ -577,8 +589,8 @@ mongoTest('GUI multiline title: IME replaces the candidate range without writing
   const { js, send } = chrome;
   const form = formDriver(chrome, host, fixture);
   await send('Page.navigate', { url: host.url });
-  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
-  await form.click(editButton(1));
+  await waitFor(() => js('Boolean(' + actionsButton(1) + ')'), 'REST-created task');
+  await form.openEdit(1);
   await form.opened();
   await js(control('Title') + '.setSelectionRange(5, 9)');
   await send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
@@ -612,9 +624,9 @@ mongoTest('GUI multiline title: a blocked native drag leaves the title intact', 
   const form = formDriver(chrome, host, fixture);
   await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 900, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: host.url });
-  await waitFor(() => js('Boolean(' + editButton(1) + ')'), 'REST-created task');
+  await waitFor(() => js('Boolean(' + actionsButton(1) + ')'), 'REST-created task');
   const initial = await form.snapshot();
-  await form.click(editButton(1));
+  await form.openEdit(1);
   await form.opened();
   const title = control('Title');
   const points = await js(`(() => {
@@ -817,15 +829,16 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   await form.execute('add "Console write"');
   await command.started;
   assert.equal(await js(pageButton('New Task') + '.disabled'), true);
-  assert.equal(await js(editButton(1) + '.disabled'), true);
+  assert.equal(await js(actionsButton(1) + '.getAttribute("aria-disabled")'), 'true');
   await form.click(pageButton('New Task'));
-  await form.click(editButton(1));
+  await form.click(actionsButton(1));
   await form.settle();
+  assert.equal(await js('Boolean(' + editMenuItem(1) + ')'), false);
   assert.equal(await js('Boolean(' + dialog + ')'), false);
   command.release();
   await form.feedback('Added task #3.');
   assert.equal(await js(pageButton('New Task') + '.disabled'), false);
-  assert.equal(await js(editButton(1) + '.disabled'), false);
+  assert.equal(await js(actionsButton(1) + '.getAttribute("aria-disabled")'), null);
   const beforeRejection = await form.snapshot();
   assert.equal(beforeRejection.tasks.length, 3);
   assert.equal(form.writes().length, 3);
@@ -844,7 +857,7 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   assert.equal(afterCreateRejection.counters[0].sequence, beforeRejection.counters[0].sequence + 1);
   await form.click(dialogButton('Cancel'));
   await form.closed();
-  await form.click(editButton(1));
+  await form.openEdit(1);
   await form.opened();
   await form.fill('Title', 'Blocked by database');
   await form.click(dialogButton('Save Changes'));
@@ -869,13 +882,15 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   assert.equal(await form.value('Title'), '');
   await form.click(dialogButton('Close'));
   await form.closed();
-  await js(editButton(1) + '.focus()');
+  await js(actionsButton(1) + '.focus()');
+  await key('Enter', 'Enter', 13);
+  await waitFor(() => js('document.activeElement === ' + editMenuItem(1)), 'Edit menu item focus');
   await key('Enter', 'Enter', 13);
   await form.opened();
   await form.fill('Title', 'Do not save');
   await key('Escape', 'Escape', 27);
   await form.closed();
-  assert.equal(await form.focused(), 'Edit task #1');
+  assert.equal(await form.focused(), 'Actions for task #1');
   await form.settle();
   assert.equal(form.writes().length, writesBeforeCancel);
   assert.deepEqual(await form.snapshot(), beforeCancel);
@@ -1049,7 +1064,7 @@ mongoTest('GUI task form keyboard, Unicode, and layout', async (_t, fixture) => 
   await js('document.querySelector(".task-list").scrollIntoView()');
   await screenshot('task-list-form-controls-narrow');
   const lastId = (await form.snapshot()).tasks.at(-1).id;
-  await form.click(editButton(lastId));
+  await form.openEdit(lastId);
   await form.opened();
   const fits = await js('(() => { const box = ' + dialog + '.getBoundingClientRect();'
     + ' return box.left >= 0 && box.right <= innerWidth && ' + dialog + '.scrollWidth <= ' + dialog + '.clientWidth; })()');

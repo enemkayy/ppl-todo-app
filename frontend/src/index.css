@@ -276,12 +276,15 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 .task-list-heading h2 { font-size: 1.25rem; }
 .list-message { padding: .9rem 1rem; font-size: .875rem; overflow-wrap: anywhere; }
 .list-message:not(.list-error) { color: var(--muted); }
+.list-message.task-action-success { color: var(--success); }
+.task-status-fallback [role="alert"] { color: var(--error); }
 .list-error .button { margin-top: .65rem; color: var(--color-ink); }
 
 .task-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: .65rem;
+  gap: .3rem .65rem;
   padding: .7rem .875rem;
 }
 
@@ -323,8 +326,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
   color: #544485;
   font-weight: 550;
 }
-.task-trailing { display: flex; align-items: center; align-self: center; flex: none; gap: .65rem; }
-.task-priority { display: grid; place-items: center; inline-size: 4.25rem; }
+.task-trailing { display: contents; }
+.task-priority { display: grid; place-items: center; align-self: center; flex: none; inline-size: 4.25rem; }
 .priority { padding: .14rem .55rem; border-radius: 2rem; font-size: .75rem; font-weight: 650; text-transform: capitalize; }
 .priority-high { color: #882f30; background: #fce8e7; }
 .priority-medium { color: #725216; background: #fff0c6; }
@@ -386,10 +389,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
   .analysis-stages { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Task form trigger, temporary Edit control, and create/edit modal (FORM-01–FORM-05). */
+/* Task form trigger and create/edit modal (FORM-01–FORM-05). */
 .task-list-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
-.task-edit-trigger { min-width: 2rem; min-height: 2rem; padding: 0; color: var(--muted); }
-.task-edit-trigger:enabled:hover { color: var(--color-accent); }
 
 .task-form-dialog {
   width: min(34rem, 100% - 1.5rem);
@@ -446,3 +447,112 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 @media (max-width: 30rem) {
   .task-form-row { grid-template-columns: minmax(0, 1fr); }
 }
+
+/*
+ * Task row actions (ACT-01–ACT-05). The trailing slot and the actions wrapper create no boxes, so the status
+ * toggle takes the decorative indicator's place, the menu follows the priority column, and feedback wraps below.
+ */
+.task-card-actions { display: contents; }
+
+.task-status-toggle {
+  order: -1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: .16rem;
+  border-radius: 50%;
+}
+
+/* Enlarge the pointer target without changing the indicator's footprint. */
+.task-status-toggle::after { content: ""; position: absolute; inset: -.3rem; border-radius: 50%; }
+.task-status-toggle:focus-visible { outline-offset: 2px; }
+.task-status-toggle[aria-disabled="true"] { cursor: default; }
+.task-status-toggle[aria-busy="true"] svg { opacity: .55; }
+
+.task-actions-menu { position: relative; align-self: center; flex: none; }
+.task-actions-trigger { min-width: 2rem; min-height: 2rem; padding: 0; color: var(--muted); }
+.task-actions-trigger:not([aria-disabled="true"]):hover,
+.task-actions-trigger[aria-expanded="true"] { color: var(--color-accent); }
+.task-actions-trigger[aria-disabled="true"] { opacity: .55; cursor: default; }
+.task-actions-trigger[aria-disabled="true"]:hover { background: var(--surface); }
+
+.task-actions-popup {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + .3rem);
+  right: 0;
+  display: grid;
+  min-width: 8.5rem;
+  padding: .3rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  box-shadow: 0 .75rem 1.75rem #2117392e;
+}
+
+.task-actions-item {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .45rem .6rem;
+  border-radius: .4rem;
+  color: var(--color-ink);
+  font-size: .875rem;
+  font-weight: 550;
+  text-align: left;
+}
+
+.task-actions-item:focus-visible { outline-offset: -2px; }
+.task-actions-item:not([aria-disabled="true"]):is(:hover, :focus) { background: #f2effa; }
+.task-actions-item[aria-disabled="true"] { opacity: .55; cursor: default; }
+.task-actions-delete { color: var(--error); }
+
+.task-action-feedback {
+  flex-basis: 100%;
+  margin-left: calc(1.1875rem + .65rem);
+  color: var(--muted);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.task-action-error { color: var(--error); }
+/* Keep empty live regions mounted for announcements without taking a line. */
+:is(.task-action-feedback, .task-action-success, .task-status-fallback):empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Delete confirmation (ACT-04). */
+.button-danger, .button-danger:enabled:hover { color: white; }
+.button-danger { background: var(--error); border-color: var(--error); }
+.button-danger:enabled:hover { background: #722020; }
+
+.delete-task-dialog {
+  width: min(28rem, 100% - 1.5rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  box-shadow: 0 1.25rem 3rem #2117392e;
+}
+
+.delete-task-dialog::backdrop { background: #191b2b66; }
+.delete-task-body { display: grid; gap: .85rem; padding: clamp(1rem, 3vw, 1.375rem); }
+.delete-task-body h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; }
+.delete-task-target { color: var(--muted); font-size: .9375rem; overflow-wrap: anywhere; }
+.delete-task-title { color: var(--color-ink); font-weight: 600; }
+.delete-task-error { color: var(--error); font-size: .875rem; overflow-wrap: anywhere; }
+.delete-task-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.delete-task-dialog [aria-disabled="true"] { opacity: .55; cursor: default; }
+.delete-task-dialog .button[aria-disabled="true"]:hover { background: var(--surface); }
+.delete-task-dialog .button-danger[aria-disabled="true"]:hover { background: var(--error); }
