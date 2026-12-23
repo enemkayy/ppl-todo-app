@@ -64,18 +64,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 .wordmark img { flex: none; object-fit: contain; }
 .console-title svg { color: var(--color-accent); }
 
-.command-help { position: relative; color: var(--muted); font-size: .875rem; }
-.command-help summary { cursor: pointer; }
-.command-help summary:hover { color: var(--color-accent); text-decoration: underline; }
-.command-help p {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: calc(100% + .625rem);
-  inset-inline-end: 0;
-  width: max-content;
-  max-width: calc(100vw - 2rem);
-  padding: .65rem .8rem;
-}
+.guide-trigger { color: var(--muted); font-size: .875rem; }
+.guide-trigger:hover { color: var(--color-accent); text-decoration: underline; }
 
 .dashboard {
   width: min(100%, 58rem);
@@ -193,7 +183,6 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 
 .console-controls { margin-top: .75rem; }
 .command-guidance, .view-description { font-size: .8125rem; color: var(--muted); }
-.command-help code { color: var(--color-accent); overflow-wrap: anywhere; }
 .command-actions { display: flex; gap: .5rem; margin-left: auto; }
 
 .button, .page-buttons button {
@@ -390,9 +379,8 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 }
 
 /* Task form trigger and create/edit modal (FORM-01–FORM-05). */
-.task-list-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; }
 
-.task-form-dialog {
+.task-form-dialog, .guide-dialog {
   width: min(34rem, 100% - 1.5rem);
   max-width: none;
   max-height: calc(100dvh - 1.5rem);
@@ -406,7 +394,7 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
   box-shadow: 0 1.25rem 3rem #2117392e;
 }
 
-.task-form-dialog::backdrop { background: #191b2b66; }
+.task-form-dialog::backdrop, .guide-dialog::backdrop { background: #191b2b66; }
 .task-form { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.375rem); }
 .task-form-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .task-form-header h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -556,3 +544,93 @@ code, pre, .command-input, .command-highlight, .token-table { font-family: var(-
 .delete-task-dialog [aria-disabled="true"] { opacity: .55; cursor: default; }
 .delete-task-dialog .button[aria-disabled="true"]:hover { background: var(--surface); }
 .delete-task-dialog .button-danger[aria-disabled="true"]:hover { background: var(--error); }
+
+/* Dashboard overview, task toolbar, and DSL Guide (DASH-01–DASH-05). */
+.overview-date {
+  display: block;
+  margin-bottom: .35rem;
+  color: var(--muted);
+  font-size: .875rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.overview-summary { margin-top: .5rem; color: var(--muted); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+
+.overview-progress {
+  display: block;
+  appearance: none;
+  width: min(100%, 20rem);
+  height: .6rem;
+  margin: .8rem auto 0;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #e7e4f2;
+}
+
+.overview-progress::-webkit-progress-bar { background: #e7e4f2; }
+.overview-progress::-webkit-progress-value { background: var(--color-accent); }
+.overview-progress::-moz-progress-bar { background: var(--color-accent); }
+
+/* The toolbar's New Task control joins the heading row, and its filters take the row below. */
+.task-list-heading > :first-child { margin-right: auto; }
+.task-toolbar { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.status-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+
+.status-tabs button {
+  min-height: 2.25rem;
+  padding: .3rem .9rem;
+  border-radius: 2rem;
+  background: #edebf1;
+  font-size: .875rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-tabs button:hover { background: #e3dfee; }
+.status-tabs button[aria-pressed="true"] { background: var(--color-ink); color: white; }
+
+.priority-filter {
+  min-height: 2.25rem;
+  margin-left: auto;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.priority-filter:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+.guide-dialog { width: min(42rem, 100% - 1.5rem); }
+
+.guide-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .75rem clamp(1rem, 3vw, 1.375rem);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.guide-header h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: -.025em; }
+.guide-close { min-width: 2.25rem; padding: 0; color: var(--muted); }
+.guide-body { padding: 1rem clamp(1rem, 3vw, 1.375rem) 1.25rem; font-size: .875rem; overflow-wrap: anywhere; }
+.guide-body h3 { margin: 1.25rem 0 .5rem; font-size: .9375rem; font-weight: 700; }
+.guide-body ul { list-style: disc; padding-left: 1.25rem; }
+.guide-body ol { list-style: decimal; padding-left: 1.25rem; }
+.guide-body li + li, .guide-body p + p { margin-top: .4rem; }
+.guide-body ol + p { margin-top: .6rem; }
+.guide-body code { color: var(--color-accent); }
+.guide-commands { display: grid; gap: .6rem; }
+.guide-commands dd { color: var(--muted); }
+
+/* Forced colors drop custom backgrounds, so keep the progress bar and the pressed tab visible. */
+@media (forced-colors: active) {
+  .overview-progress { appearance: auto; }
+  .status-tabs button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}

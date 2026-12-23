@@ -116,15 +116,14 @@ function ListFeedback({ isLoading, hasResults, stale, listError, retry }) {
 }
 
 /**
- * @param {object} props Shared task-view bindings, an optional New Task control, and an optional renderer for a task's actions.
+ * @param {object} props Shared task-view bindings, an optional toolbar, and an optional renderer for a task's actions.
  * @param {object} props.taskView Shared task-view bindings from useTasks.
- * @param {import('react').ReactNode} [props.newTaskControl] The single New Task control. It moves to the toolbar's
- *   slot when the toolbar is integrated, so render it in one place only.
+ * @param {import('react').ReactNode} [props.toolbar] Filters and the New Task control, shown after Return to All.
  * @param {(task: object) => import('react').ReactNode} [props.renderTaskActions] Actions for one task row.
  * @param {import('react').ReactNode} [props.actionFeedback] Feedback for row actions that belongs at list level.
  * @returns {import('react').ReactElement} Task list and view controls.
  */
-export default function TaskList({ taskView, newTaskControl, renderTaskActions, actionFeedback }) {
+export default function TaskList({ taskView, toolbar, renderTaskActions, actionFeedback }) {
   const { viewKind, returnToAll, hasResults, criteria } = taskView;
   return (
     <section className="task-list" aria-labelledby="tasks-title">
@@ -139,12 +138,8 @@ export default function TaskList({ taskView, newTaskControl, renderTaskActions, 
           )}
           {viewKind === 'selected' && <p className="view-description">Selected task</p>}
         </div>
-        {(viewKind !== 'all' || newTaskControl) && (
-          <div className="task-list-actions">
-            {viewKind !== 'all' && <button type="button" className="button" onClick={returnToAll}>Return to All</button>}
-            {newTaskControl}
-          </div>
-        )}
+        {viewKind !== 'all' && <button type="button" className="button" onClick={returnToAll}>Return to All</button>}
+        {toolbar}
       </div>
       {actionFeedback}
       <ListFeedback {...taskView} />

@@ -130,8 +130,9 @@ function actionDriver(chrome, host, fixture) {
     click: expression => js(expression + '.click()'),
     /** Send a pointer click through Chromium so native focus and activation are exercised. */
     async pointerClick(expression) {
-      const center = await js('(() => { const { x, y, width, height } = ' + expression
-        + '.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()');
+      // Pointer events use viewport coordinates, so bring an offscreen target into view first.
+      const center = await js('(() => { const target = ' + expression + '; target.scrollIntoView({ block: "nearest" });'
+        + ' const { x, y, width, height } = target.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()');
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', button: 'left', clickCount: 1, ...center });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', clickCount: 1, ...center });
     },

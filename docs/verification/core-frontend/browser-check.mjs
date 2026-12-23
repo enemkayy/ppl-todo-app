@@ -94,7 +94,8 @@ mongoTest('TaskLang console polish', async (_t, fixture) => {
   const overlay = 'document.querySelector(".command-highlight")';
   const feedback = 'document.querySelector("#command-feedback")';
   const guidance = 'Press Enter to execute.';
-  const help = 'document.querySelector(".command-help")';
+  const guide = 'document.querySelector("dialog.guide-dialog")';
+  const guideTrigger = 'document.querySelector(".guide-trigger")';
   const logo = 'document.querySelector(".wordmark img")';
 
   /** Verify that the header and the favicon resolve to the same decodable transparent logo. */
@@ -165,22 +166,19 @@ mongoTest('TaskLang console polish', async (_t, fixture) => {
   await assertNativeText();
   await screenshot('desktop-empty-command');
 
-  assert.equal(await js(help + '.open'), false);
-  assert.equal(await js(help + '.querySelector("p").checkVisibility()'), false);
+  assert.equal(await js('!!' + guide), false);
   const trafficBeforeHelp = host.traffic.slice();
   await key('Tab', 'Tab', 9);
-  assert.equal(await js('document.activeElement.textContent.trim()'), 'Command help');
+  assert.equal(await js('document.activeElement.textContent.trim()'), 'DSL Guide');
   assert.equal(await js('document.activeElement.matches(":focus-visible")'), true);
   await key('Enter', 'Enter', 13);
-  assert.equal(await js(help + '.open'), true);
-  assert.equal(await js(help + '.querySelector("p").textContent.trim()'), 'Try list, show 1, or filter pending @high.');
-  assert.equal(await js(help + '.querySelector("p").checkVisibility()'), true);
+  await waitFor(() => js(guide + '.open'), 'open guide');
   const helpTree = await send('Accessibility.getFullAXTree');
-  assert.ok(helpTree.nodes.some(node => node.name?.value === 'Command help'
-    && node.properties?.some(property => property.name === 'expanded' && property.value.value === true)));
-  await key(' ', 'Space', 32);
-  assert.equal(await js(help + '.open'), false);
-  assert.equal(await js('document.activeElement === ' + help + '.querySelector("summary")'), true);
+  assert.ok(helpTree.nodes.some(node => !node.ignored && node.role?.value === 'dialog' && node.name?.value === 'DSL Guide'));
+  await key('Escape', 'Escape', 27);
+  await waitFor(() => js('!' + guide + ' && document.activeElement === ' + guideTrigger), 'closed guide');
+  // The dialog's close event arrives a frame after it closes, so let it run before the next key.
+  await js('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))');
   assert.deepEqual(host.traffic, trafficBeforeHelp);
   await key('Tab', 'Tab', 9);
   assert.equal(await js('document.activeElement.id'), 'tasklang-command');
@@ -257,12 +255,13 @@ mongoTest('TaskLang console polish', async (_t, fixture) => {
   await screenshot('narrow-highlighted-command');
   await resize(320, 720);
   await assertLogo();
-  await js(help + '.querySelector("summary").click()');
-  assert.equal(await js(help + '.open'), true);
-  assert.ok(await js('(() => { const rect = ' + help + '.querySelector("p").getBoundingClientRect();'
+  await js(guideTrigger + '.click()');
+  await waitFor(() => js(guide + '.open'), 'open narrow guide');
+  assert.ok(await js('(() => { const rect = ' + guide + '.getBoundingClientRect();'
     + ' return rect.left >= 0 && rect.right <= document.documentElement.clientWidth; })()'));
-  await js(help + '.querySelector("summary").click()');
-  assert.equal(await js(help + '.open'), false);
+  await js(guide + '.querySelector(".guide-close").click()');
+  await waitFor(() => js('!' + guide), 'closed narrow guide');
+  await js('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))');
   assert.ok(await js('document.documentElement.scrollWidth <= window.innerWidth'));
 
   await typeDraft('list @high');
@@ -386,9 +385,10 @@ mongoTest('Todo++ completed task presentation', async (_t, fixture) => {
   await screenshot('branding-task-states-desktop');
   await resize(360, 900);
   assert.ok(await js('document.documentElement.scrollWidth <= window.innerWidth'));
-  await js('document.querySelector(".command-help summary").click()');
+  await js('document.querySelector(".guide-trigger").click()');
   await screenshot('branding-task-states-narrow');
-  await js('document.querySelector(".command-help summary").click()');
+  await js('document.querySelector(".guide-close").click()');
+  await js('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))');
   await resize(1200, 950);
 
   await executeCommand('done 1', 'Completed task #1.');
