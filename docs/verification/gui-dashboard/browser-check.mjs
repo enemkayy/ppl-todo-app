@@ -310,6 +310,24 @@ mongoTest('Dashboard toolbar: filters, pagination, TaskLang sync, and New Task',
   await page.idle();
   assert.equal(await js(page.button('New Task') + '.disabled'), false);
 
+  // An older TaskLang view response can report its result while the toolbar and page keep newer user choices.
+  const beforeRace = await fixture.snapshot();
+  const raceStart = host.traffic.length;
+  const olderFilter = host.hold('POST', execute);
+  const result = page.command('filter completed @low', 'Execute', 'Found');
+  await olderFilter.started;
+  await js(page.tab('Pending') + '.click()');
+  await js('document.querySelector(\'button[aria-label="Next pending page"]\').click()');
+  olderFilter.release();
+  await result;
+  assert.deepEqual(await page.toolbar(), { tabs: ['All (38)', 'Pending (25)', 'Completed (13)'], pressed: ['Pending'], priority: '' });
+  assert.deepEqual(await page.ids(pending), matching('pending').slice(10, 20));
+  assert.equal(await js('document.querySelector(\'button[aria-current="page"]\').getAttribute("aria-label")'), 'Pending page 2');
+  assert.equal(await page.text('.overview-summary'), '25 tasks remaining · 13/38 completed (34%)');
+  assert.deepEqual(host.traffic.slice(raceStart), ['POST ' + execute]);
+  assert.deepEqual(await fixture.snapshot(), beforeRace);
+  await js(page.button('Return to All') + '.click()');
+
   for (const width of [360, 320]) {
     await page.resize(width, 1100);
     await page.assertNoOverflow('toolbar at ' + width);

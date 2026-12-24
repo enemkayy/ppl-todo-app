@@ -246,6 +246,118 @@ function stored(snapshot, id) {
   return task && { title: task.title, status: task.status, priority: task.priority, dueDate: task.dueDate, tags: task.tags };
 }
 
+mongoTest('CORE-16 E04: a GUI create is returned by browser TaskLang show', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('document.body?.textContent.includes("No tasks yet")'), 'empty list');
+
+  const before = await form.snapshot();
+  const invalidStart = host.traffic.length;
+  await form.click(pageButton('New Task'));
+  await form.opened();
+  await form.fill('Title', '   ');
+  await form.click(dialogButton('Create Task'));
+  assert.equal(await form.fieldError('Title'), 'Enter a title.');
+  assert.equal(await form.focused(), 'Title');
+  assert.equal(await form.value('Title'), '   ');
+  await form.click(dialogButton('Cancel'));
+  await form.closed();
+  assert.deepEqual(host.traffic.slice(invalidStart), []);
+  await form.run('add "   "', 'semantic stage');
+  assert.match(await js('document.querySelector("#command-feedback").textContent'), /1 to 200 Unicode code points/);
+  assert.deepEqual(host.traffic.slice(invalidStart), ['POST ' + execute]);
+  assert.deepEqual(await form.snapshot(), before);
+
+  await form.click(pageButton('New Task'));
+  await form.opened();
+  await form.fill('Title', '  Café release  ');
+  await form.choose('Priority', 'high');
+  await form.date('2027-03-01');
+  await form.fill('Tags', 'PPL, demo ppl');
+  const createStart = host.traffic.length;
+  await form.click(dialogButton('Create Task'));
+  await form.closed();
+  await form.assertAllAtStart();
+  assert.deepEqual(host.traffic.slice(createStart), ['POST ' + tasksPath, 'GET ' + tasksPath]);
+  const created = await form.snapshot();
+  assert.deepEqual(created.tasks.map(task => task.id), [1]);
+  assert.equal(created.counters[0].sequence, 1);
+  assert.deepEqual(stored(created, 1), {
+    title: 'Café release', status: 'pending', priority: 'high', dueDate: '2027-03-01', tags: ['ppl', 'demo'],
+  });
+
+  await form.run('show 1', 'Found task #1.');
+  assert.deepEqual(host.traffic.slice(createStart), ['POST ' + tasksPath, 'GET ' + tasksPath, 'POST ' + execute]);
+  assert.equal(await js('document.querySelector(".view-description").textContent'), 'Selected task');
+  assert.equal(await js('document.querySelectorAll(".task-card").length'), 1);
+  assert.equal(await js('document.querySelector(".task-id").textContent'), '#1');
+  assert.match(await js('document.querySelector(".task-card").textContent'), /Café release.*Pending.*#ppl.*#demo.*high/s);
+  assert.equal(await js('document.querySelector(".task-deadline time").dateTime'), '2027-03-01');
+  assert.deepEqual(await form.snapshot(), created);
+  assert.equal(chrome.exceptions.length, 0);
+}, { timeout: 60_000 });
+
+mongoTest('CORE-16 E05: GUI Edit updates a TaskLang task and keeps feedback through a failed refresh', async (_t, fixture) => {
+  const { service } = await fixture.open();
+  const host = await fixtureServer(fixture, service);
+  const chrome = await browser(fixture, { binary, artifacts });
+  const { js, send } = chrome;
+  const form = formDriver(chrome, host, fixture);
+  await send('Page.navigate', { url: host.url });
+  await waitFor(() => js('document.body?.textContent.includes("No tasks yet")'), 'empty list');
+
+  await form.run('add "TaskLang draft" @low in 3d #school', 'Added task #1.');
+  await form.run('done 1', 'Completed task #1.');
+  const before = await form.snapshot();
+  await form.run('show 1', 'Found task #1.');
+  await form.openEdit(1);
+  await form.opened();
+  assert.equal(await js(dialog + '.querySelector("h2").textContent.trim()'), 'Edit Task #1');
+  assert.deepEqual([await form.value('Title'), await form.value('Priority'), await form.value('Deadline'), await form.value('Tags')],
+    ['TaskLang draft', 'low', before.tasks[0].dueDate, 'school']);
+  await form.fill('Title', 'Edited through GUI');
+  await form.choose('Priority', 'high');
+  await form.click(dialogButton('Clear deadline'));
+  await form.fill('Tags', '');
+
+  const refresh = host.hold('GET', tasksPath);
+  const editStart = host.traffic.length;
+  await form.click(dialogButton('Save Changes'));
+  await refresh.started;
+  await form.closed();
+  await form.settle();
+  const afterClose = await js('({ focus: document.activeElement.id, opener: Boolean(' + actionsButton(1)
+    + '), feedback: document.querySelector(".task-action-success").textContent })');
+  refresh.release(failRead);
+  await waitFor(() => js('document.querySelector(".list-error")?.textContent.includes("out of date")'), 'stale list');
+  assert.deepEqual(afterClose, { focus: 'tasks-title', opener: false, feedback: 'Saved changes to task #1.' });
+  assert.equal(await js('document.querySelector(".task-action-success").textContent'), afterClose.feedback);
+  await form.assertAllAtStart();
+  assert.deepEqual(host.traffic.slice(editStart), ['PATCH ' + tasksPath + '/1', 'GET ' + tasksPath]);
+  assert.deepEqual(form.writes().at(-1), {
+    method: 'PATCH', path: tasksPath + '/1', body: { title: 'Edited through GUI', priority: 'high', dueDate: null, tags: [] },
+  });
+  const saved = await form.snapshot();
+  assert.deepEqual(saved.counters, before.counters);
+  assert.deepEqual(stored(saved, 1), {
+    title: 'Edited through GUI', status: 'completed', priority: 'high', dueDate: null, tags: [],
+  });
+
+  await form.click(pageButton('Retry task list'));
+  await form.assertAllAtStart();
+  assert.deepEqual(host.traffic.slice(editStart + 2), ['GET ' + tasksPath]);
+  await form.run('show 1', 'Found task #1.');
+  assert.equal(await js('document.querySelector(".task-id").textContent'), '#1');
+  assert.match(await js('document.querySelector(".task-card").textContent'), /Edited through GUI.*Completed.*high/s);
+  assert.equal(await js('document.querySelectorAll(".task-deadline, .task-tag").length'), 0);
+  assert.deepEqual(await form.snapshot(), saved);
+  assert.equal(chrome.exceptions.length, 0);
+}, { timeout: 60_000 });
+
 mongoTest('GUI task form create and edit', async (_t, fixture) => {
   const { service } = await fixture.open();
   await service.createTask({ title: 'Prepare slides', priority: 'low', dueDate: '2027-03-01', tags: ['school', 'demo'] });
@@ -908,11 +1020,14 @@ mongoTest('GUI task form validation, failures, and locking', async (_t, fixture)
   await waitFor(() => js('document.querySelector(".task-list").textContent.includes("The task list may be out of date")'), 'stale list');
   const savedBeforeRetry = await form.snapshot();
   assert.equal(savedBeforeRetry.tasks.at(-1).title, 'Saved before refresh failed');
+  const createFeedback = 'Created task #' + savedBeforeRetry.tasks.at(-1).id + '.';
+  assert.equal(await js('document.querySelector(".task-action-success").textContent'), createFeedback);
   const retryStart = host.traffic.length;
   await form.click(pageButton('Retry task list'));
   await form.idle();
   assert.deepEqual(host.traffic.slice(retryStart), ['GET ' + tasksPath]);
   assert.match(await js('document.querySelector(".task-list").textContent'), /Saved before refresh failed/);
+  assert.equal(await js('document.querySelector(".task-action-success").textContent'), createFeedback);
   assert.deepEqual(await form.snapshot(), savedBeforeRetry);
   console.log('Verified mutation success with a failed refresh, the stale-list retry, and a read-only retry.');
 

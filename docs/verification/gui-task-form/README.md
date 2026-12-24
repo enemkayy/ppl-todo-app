@@ -1,6 +1,6 @@
 # GUI task form verification
 
-Implementation and correction checks for FORM-01 through FORM-05 in PR #12, based on `d0690bd96400a336e1fc8536a0ceca2cc4b593e6` (the PR #11 merge). The initial independent review returned **CONDITIONAL PASS**. The corrections below await independent re-review and owner acceptance. [Roadmap](../../../TASKS.md#milestones-and-owners) · [Task inventory](../../plans/TEAM_ASSIGNMENT.md#task-inventory)
+Implementation and correction checks for FORM-01 through FORM-05 originated in PR #12 on `d0690bd96400a336e1fc8536a0ceca2cc4b593e6` (the PR #11 merge). The initial independent review returned **CONDITIONAL PASS**. The accepted form entered `main` through PR #13. [PR #13](https://github.com/enemkayy/ppl-todo-app/pull/13) · [Roadmap](../../../TASKS.md#milestones-and-owners) · [CORE-16 integrated verification](../core-16/README.md)
 
 ## Delivered behavior
 
@@ -132,7 +132,7 @@ All runs reported zero cancellations and TODOs.
 
 - Verified browser behavior is from Chromium. Physical IME candidate windows, native clipboard shortcuts, screen-reader speech, Firefox, and Safari remain unverified.
 - After the last control, Tab follows native modal behavior and moves focus to the browser UI. Focus never reaches the inert page behind the dialog, and the next Tab returns to the dialog.
-- If the opening control is no longer rendered when the form closes, for example after the view reset moves an edited task off the first page or into the collapsed Completed section, focus stays on the document body.
+- After the CORE-16 correction, closing an edit form whose opener disappeared during the All reset moves focus to the **My Tasks** heading. The integrated E05 regression covers a completed task whose menu becomes hidden. [CORE-16 evidence](../core-16/README.md)
 - The REST error envelope has no field property. The form attributes the shared validator's known messages to their fields and shows any other message at form level.
 - Chromium reports a partly typed date as an empty value with `validity.badInput`. The form reads that state to reject an incomplete deadline. The **Clear deadline** button also clears a partial entry.
 

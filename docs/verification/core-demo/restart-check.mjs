@@ -218,7 +218,15 @@ mongoTest('real Vite and backend entry point preserve task data across browser r
   ];
   await submit('add "Review Core Demo" @high due 2027-01-20 #school #demo', 'Execute', 'Added task #1.');
   await cards([{ ...expected[0], status: 'pending' }]);
-  await submit('add "Prepare slides" @low #slides', 'Execute', 'Added task #2.');
+  const form = 'document.querySelector(".task-form-dialog form")';
+  await js('document.querySelector(".task-form-trigger").click()');
+  await waitFor(() => js(form + '?.contains(document.activeElement)'), 'GUI create form');
+  await send('Input.insertText', { text: 'Prepare slides' });
+  await js(form + '.querySelector("select").value = "low"; '
+    + form + '.querySelector("select").dispatchEvent(new Event("change", { bubbles: true })); '
+    + form + '.querySelector("input[type=text]").focus()');
+  await send('Input.insertText', { text: 'slides' });
+  await js(form + '.requestSubmit()');
   await cards([{ ...expected[0], status: 'pending' }, expected[1]]);
   await submit('done 1', 'Execute', 'Completed task #1.');
   await cards([expected[1]]);
@@ -236,6 +244,8 @@ mongoTest('real Vite and backend entry point preserve task data across browser r
   assert.deepEqual(await fixture.snapshot(), saved);
   await screenshot('after-backend-restart');
 
+  await submit('show 2', 'Execute', 'Found task #2.');
+  await cards([expected[1]]);
   await submit('add "After restart"', 'Execute', 'Added task #3.');
   await submit('remove 2', 'Execute', 'Removed task #2.');
   await submit('add "After deletion"', 'Execute', 'Added task #4.');
