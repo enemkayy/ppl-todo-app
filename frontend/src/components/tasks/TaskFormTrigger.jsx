@@ -5,8 +5,7 @@
 import { Plus } from 'lucide-react';
 
 /**
- * Render the single New Task control. It sits in the task-list heading until the toolbar's
- * `newTaskControl` slot is integrated, so move this element there instead of rendering another one.
+ * Render the single New Task control, which the page passes to the toolbar's `newTaskControl` slot.
  * @param {object} props Trigger settings.
  * @param {() => void} props.onOpenCreate Open the form in create mode.
  * @param {boolean} [props.disabled] Block opening while a shared task operation is pending.

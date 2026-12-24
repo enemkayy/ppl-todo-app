@@ -5,6 +5,7 @@ import { useDSL } from '../hooks/useDSL.js';
 import TaskOverview from '../components/overview/TaskOverview.jsx';
 import DSLConsole from '../components/dsl/DSLConsole.jsx';
 import TaskList from '../components/tasks/TaskList.jsx';
+import TaskToolbar from '../components/tasks/TaskToolbar.jsx';
 import TaskFormModal from '../components/tasks/TaskFormModal.jsx';
 import TaskFormTrigger from '../components/tasks/TaskFormTrigger.jsx';
 import TaskCardActions from '../components/tasks/TaskCardActions.jsx';
@@ -143,12 +144,19 @@ export default function DashboardPage() {
         <TaskOverview today={tasks.today} counts={tasks.counts} isLoading={tasks.isLoading} />
       </section>
       <DSLConsole consoleState={consoleState} taskOperationPending={operation !== null} />
-      {/* The trigger stays in the list heading until the toolbar's newTaskControl slot is integrated.
-          Core serializes every GUI and TaskLang write, so any pending operation blocks each row's actions. */}
+      {/* Core serializes every GUI and TaskLang write, so any pending operation blocks each row's actions. */}
       <TaskStatusFeedbackContext.Provider value={[statusFeedback, setStatusFeedback]}>
         <TaskList
           taskView={tasks}
-          newTaskControl={<TaskFormTrigger onOpenCreate={() => openTaskForm('create')} disabled={operation !== null} />}
+          toolbar={(
+            <TaskToolbar
+              criteria={tasks.criteria}
+              viewKind={tasks.viewKind}
+              counts={tasks.counts}
+              onFiltersChange={tasks.onFiltersChange}
+              newTaskControl={<TaskFormTrigger onOpenCreate={() => openTaskForm('create')} disabled={operation !== null} />}
+            />
+          )}
           renderTaskActions={task => (
             <TaskCardActions task={task} isPending={operation !== null} onSetStatus={setTaskStatus}
               onRequestDelete={requestDelete} onEdit={selected => openTaskForm('edit', selected)} />
