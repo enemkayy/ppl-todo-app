@@ -8,7 +8,8 @@ const commands = [
   ['list', 'Show all tasks.'],
   ['show 1', 'Show one task by its ID.'],
   ['edit 1 "New title" @low in 1w #school',
-    'Change only the fields you write. Give an ID and at least one change, in any order.'],
+    'Change only the fields you write. Put the task ID immediately after edit, then give at least one change. '
+      + 'The changes can appear in any order.'],
   ['done 1', 'Mark a task as completed.'],
   ['reopen 1', 'Set a task back to pending.'],
   ['remove 1', 'Delete one task.'],
@@ -16,7 +17,7 @@ const commands = [
 ];
 
 /**
- * Render the guide as a native modal dialog, which contains focus and closes on Escape.
+ * Render the guide as a native modal dialog with a contained tab sequence and Escape to close.
  * @param {object} props Visibility owned by the header.
  * @param {boolean} props.open Whether the guide is shown.
  * @param {() => void} props.onClose Called after the dialog closes by any route.
@@ -24,17 +25,27 @@ const commands = [
  */
 export default function DSLGuide({ open, onClose }) {
   const dialog = useRef(null);
+  const closeButton = useRef(null);
 
   useEffect(() => {
     if (open && !dialog.current.open) dialog.current.showModal();
     else if (!open && dialog.current.open) dialog.current.close();
   }, [open]);
 
+  /** Keep Tab and Shift+Tab on the guide's single interactive control. */
+  function keepTabInsideGuide(event) {
+    if (event.key !== 'Tab') return;
+    // The native dialog makes the page inert, but sequential focus can still reach the browser chrome.
+    event.preventDefault();
+    closeButton.current.focus({ preventScroll: true });
+  }
+
   return (
-    <dialog ref={dialog} className="guide-dialog" aria-labelledby="guide-title" onClose={onClose}>
+    <dialog ref={dialog} className="guide-dialog" aria-labelledby="guide-title" onClose={onClose}
+      onKeyDown={keepTabInsideGuide}>
       <div className="guide-header">
         <h2 id="guide-title">DSL Guide</h2>
-        <button type="button" className="button guide-close" aria-label="Close guide" title="Close guide"
+        <button ref={closeButton} type="button" className="button guide-close" aria-label="Close guide" title="Close guide"
           onClick={() => dialog.current.close()}>
           <X size={16} aria-hidden="true" />
         </button>
@@ -55,7 +66,7 @@ export default function DSLGuide({ open, onClose }) {
         <h3>Values and modifiers</h3>
         <ul>
           <li>
-            <strong>Title:</strong> text in double quotes, 1–200 Unicode characters after trimming. Write{' '}
+            <strong>Title:</strong> text in double quotes, 1–200 Unicode code points after trimming. Write{' '}
             <code>\&quot;</code> for a quote and <code>\\</code> for a backslash.
           </li>
           <li>
@@ -63,9 +74,9 @@ export default function DSLGuide({ open, onClose }) {
             to medium.
           </li>
           <li>
-            <strong>Tags:</strong> <code>#school</code>, starting with a letter A–Z, then letters, digits,{' '}
-            <code>_</code>, or <code>-</code>. Tags are saved in lowercase without duplicates. On <code>edit</code>,
-            the tags you write replace all old tags.
+            <strong>Tags:</strong> after <code>#</code>, start with an ASCII letter (A–Z or a–z). Then use ASCII
+            letters, digits, <code>_</code>, or <code>-</code>, as in <code>#school</code>. Tags are saved in lowercase
+            without duplicates. On <code>edit</code>, the tags you write replace all old tags.
           </li>
           <li><strong>Status:</strong> <code>pending</code> or <code>completed</code>, used by <code>filter</code>.</li>
           <li>
@@ -73,14 +84,16 @@ export default function DSLGuide({ open, onClose }) {
             days or weeks, at most 36,500 days, counted from today in Asia/Ho_Chi_Minh.
           </li>
           <li>
-            <strong>Absolute deadline:</strong> <code>due 2027-01-20</code>, a real date written YYYY-MM-DD. Past dates
-            are allowed.
+            <strong>Absolute deadline:</strong> <code>due 2027-01-20</code>, a valid Gregorian date in YYYY-MM-DD
+            format with a year from 0001 to 9999. Past dates are allowed.
           </li>
           <li>
             <strong>Clearing with edit:</strong> <code>no due</code> removes the deadline and <code>no tags</code>{' '}
             removes every tag.
           </li>
-          <li><strong>Task ID:</strong> the number on the task card. It must belong to an existing task.</li>
+          <li>
+            <strong>Task ID:</strong> use the number on an existing task card. IDs must be positive safe JavaScript integers.
+          </li>
         </ul>
 
         <h3>Restrictions</h3>

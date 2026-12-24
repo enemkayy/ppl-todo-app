@@ -344,30 +344,76 @@ mongoTest('DSL Guide: content against the real language, keyboard, and narrow la
     await settle();
   }
 
-  await page.resize(1200, 800);
+  /** Check that a keyboard press leaves visible focus inside the open guide and document. */
+  async function assertGuideFocus(label) {
+    const { tag, ...focus } = await js('(() => { const active = document.activeElement; return { tag: active.tagName,'
+      + ' hasFocus: document.hasFocus(), inside: ' + guide + '.contains(active),'
+      + ' visible: active.matches(":focus-visible") && getComputedStyle(active).outlineStyle !== "none" }; })()');
+    assert.deepEqual(focus, { hasFocus: true, inside: true, visible: true }, label + ' focused ' + tag);
+  }
+
+  /** Send a native Tab key event with Shift held. */
+  async function shiftTab() {
+    const input = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 };
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...input });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...input });
+  }
+
+  await page.resize(320, 720);
   await send('Page.navigate', { url: host.url });
   await waitFor(() => js('document.body?.textContent.includes("Guide example target")'), 'seeded task');
   const traffic = host.traffic.slice();
+  const before = await fixture.snapshot();
 
   await key('Tab', 'Tab', 9);
   assert.equal(await js('document.activeElement === ' + trigger), true);
   assert.equal(await js('document.activeElement.matches(":focus-visible")'), true);
+  for (const width of [320, 360, 1200]) {
+    await page.resize(width, 720);
+    await page.press();
+    await opened();
+    assert.equal(await js(guide + '.matches(":modal")'), true);
+    assert.equal(await js('document.activeElement.getAttribute("aria-label")'), 'Close guide');
+    await assertGuideFocus('Opening at ' + width + 'px');
+    assert.ok(await js('(() => { const d = ' + guide + ', r = d.getBoundingClientRect();'
+      + ' return r.left >= 0 && r.right <= document.documentElement.clientWidth && d.scrollWidth <= d.clientWidth; })()'),
+    'guide fits at ' + width);
+    await page.assertNoOverflow('guide at ' + width);
+    await screenshot('dsl-guide-' + width);
+
+    for (const [label, pressKey] of [['Tab', () => key('Tab', 'Tab', 9)], ['Shift+Tab', shiftTab]]) {
+      for (let press = 1; press <= 3; press++) {
+        await pressKey();
+        await assertGuideFocus(label + ' press ' + press + ' at ' + width + 'px');
+      }
+    }
+    await js('document.querySelector("#tasklang-command").focus()');
+    await assertGuideFocus('The background is inert at ' + width + 'px');
+
+    await key('ArrowDown', 'ArrowDown', 40);
+    await waitFor(() => js(guide + '.scrollTop > 0'), 'ArrowDown scrolls the guide');
+    const scrollTop = await js(guide + '.scrollTop');
+    await key('PageDown', 'PageDown', 34);
+    await waitFor(() => js(guide + '.scrollTop > ' + (scrollTop + 60)), 'PageDown scrolls the guide');
+    await key('Tab', 'Tab', 9);
+    await assertGuideFocus('Tab after scrolling at ' + width + 'px');
+    assert.ok(await js(guide + '.scrollTop > 0'), 'Tab preserves the scrolled position');
+    await key('Escape', 'Escape', 27);
+    await closed();
+
+    await page.press();
+    await opened();
+    assert.equal(await js('document.activeElement.getAttribute("aria-label")'), 'Close guide');
+    await page.press();
+    await closed();
+  }
+  assert.deepEqual(host.traffic, traffic, 'opening, navigating, and closing the guide make no request');
+  assert.deepEqual(await fixture.snapshot(), before);
+
   await page.press();
   await opened();
-  assert.equal(await js(guide + '.matches(":modal")'), true);
-  assert.equal(await js('document.activeElement.getAttribute("aria-label")'), 'Close guide');
-  assert.equal(await js('document.activeElement.matches(":focus-visible")'), true);
   const tree = await send('Accessibility.getFullAXTree');
   assert.ok(tree.nodes.some(node => !node.ignored && node.role?.value === 'dialog' && node.name?.value === 'DSL Guide'));
-  // Focus never reaches the inert page behind the modal dialog.
-  for (let press = 0; press < 3; press++) {
-    await key('Tab', 'Tab', 9);
-    assert.equal(await js('document.activeElement === document.body || ' + guide + '.contains(document.activeElement)'), true);
-  }
-  await js(guide + '.querySelector(".guide-close").focus()');
-  await key('PageDown', 'PageDown', 34);
-  await waitFor(() => js(guide + '.scrollTop > 0'), 'keyboard scrolling');
-
   const content = await js(guide + '.textContent');
   for (const phrase of ['Lexical analysis', 'Syntax analysis', 'parse tree', 'AST generation', 'Semantic analysis',
     'Analyze runs the four stages and never changes your tasks.', 'Execute (or Enter) runs the four stages again']) {
@@ -376,46 +422,36 @@ mongoTest('DSL Guide: content against the real language, keyboard, and narrow la
   const examples = await js('[...' + guide + '.querySelectorAll(".guide-commands code")].map(n => n.textContent)');
   assert.deepEqual(examples.map(example => example.split(' ')[0]),
     ['add', 'list', 'show', 'edit', 'done', 'reopen', 'remove', 'filter']);
+  assert.equal(examples[3], 'edit 1 "New title" @low in 1w #school');
 
-  await key('Escape', 'Escape', 27);
+  await js(guide + '.querySelector(".guide-close").click()');
   await closed();
-  await page.press();
-  await opened();
-  await js(guide + '.querySelector(".guide-close").focus()');
-  await page.press();
-  await closed();
-  assert.deepEqual(host.traffic, traffic, 'the guide makes no request');
+  assert.deepEqual(host.traffic, traffic, 'reading and closing the guide make no request');
 
-  /** Ask the real ANTLR pipeline whether a documented form is accepted. */
-  async function accepts(command) {
+  /** Run the real TaskLang analysis pipeline through the application's endpoint. */
+  async function analyzeCommand(command) {
     const reply = await fetch(host.url + analyze, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: q({ command }),
     });
-    return (await reply.json()).ok;
+    return reply.json();
   }
-  const before = await fixture.snapshot();
   const valid = [...examples, 'add "a" in 1w', 'add "a" due 2027-01-20', 'edit 1 no due no tags', 'filter @low completed',
-    'add "say \\"hi\\" \\\\ ; bye"', 'add "a" in 36500d', 'add "' + '😀'.repeat(200) + '"'];
-  for (const command of valid) assert.equal(await accepts(command), true, command);
+    'add "say \\"hi\\" \\\\ ; bye"', 'add "a" in 36500d', 'add "' + '😀'.repeat(200) + '"',
+    'edit 1 @high "New title"', 'edit 1 "New title" @high'];
+  for (const command of valid) assert.equal((await analyzeCommand(command)).ok, true, command);
+
+  for (const command of ['edit @high 1', 'edit "New title" 1']) {
+    const { ok, error } = await analyzeCommand(command);
+    assert.equal(ok, false, command);
+    assert.equal(error.code, 'SYNTAX_ERROR', command);
+    assert.equal(error.stage, 'syntax', command);
+  }
   const invalid = ['LIST', 'list;', 'add "a"\nlist', 'add "a" @high @low', 'add "a" in 1d due 2027-01-20',
     'edit 1 "b" "c"', 'edit 1 due 2027-01-20 no due', 'edit 1 #a no tags', 'edit 1 no due no due', 'edit 1',
     'filter pending completed', 'filter @low @high', 'add "a" #1', 'add "a" in 0d', 'add "a" in 36501d', 'show 999',
     'add "' + '😀'.repeat(201) + '"'];
-  for (const command of invalid) assert.equal(await accepts(command), false, command);
+  for (const command of invalid) assert.equal((await analyzeCommand(command)).ok, false, command);
   assert.deepEqual(await fixture.snapshot(), before);
 
-  for (const width of [1200, 360, 320]) {
-    await page.resize(width, 720);
-    await js(trigger + '.click()');
-    await opened();
-    await js(guide + '.scrollTop = 0');
-    assert.ok(await js('(() => { const d = ' + guide + ', r = d.getBoundingClientRect();'
-      + ' return r.left >= 0 && r.right <= document.documentElement.clientWidth && d.scrollWidth <= d.clientWidth; })()'),
-    'guide fits at ' + width);
-    await page.assertNoOverflow('guide at ' + width);
-    await screenshot('dsl-guide-' + width);
-    await js(guide + '.querySelector(".guide-close").click()');
-    await closed();
-  }
   assert.equal(chrome.exceptions.length, 0);
 }, { timeout: 60_000 });
