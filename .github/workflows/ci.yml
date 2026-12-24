@@ -46,7 +46,65 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm test
-    # Database integration awaits executable persistence tests. See docs/ARCHITECTURE.md.
+
+  backend-mongodb:
+    name: Backend tests with MongoDB
+    runs-on: ubuntu-latest
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/todopp_test
+    services:
+      mongodb:
+        image: mongo:8.3.1
+        ports:
+          - '127.0.0.1:27017:27017'
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Verify the test database from the runner
+        run: |
+          test "${MONGODB_URI:-}" = 'mongodb://127.0.0.1:27017/todopp_test'
+          node --input-type=module -e '
+            import mongoose from "mongoose";
+            await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+            try {
+              const result = await mongoose.connection.db.command({ ping: 1 });
+              if (result.ok !== 1) throw new Error("MongoDB ping failed");
+            } finally {
+              await mongoose.disconnect();
+            }
+          '
+      - name: Run the full backend suite without skips or TODOs
+        run: |
+          test "${MONGODB_URI:-}" = 'mongodb://127.0.0.1:27017/todopp_test'
+          # Explicit Bash preserves npm's failure status through the TAP summary check.
+          npm test | awk '
+            { print }
+            /^# tests [1-9][0-9]*$/ { has_tests = 1 }
+            /^# skipped 0$/ { no_skips = 1 }
+            /^# todo 0$/ { no_todos = 1 }
+            END {
+              if (!has_tests || !no_skips || !no_todos) {
+                print "Expected a nonempty backend suite with zero skips and TODOs" > "/dev/stderr"
+                exit 1
+              }
+            }
+          '
 
   grammar:
     name: ANTLR generation consistency

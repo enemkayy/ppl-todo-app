@@ -6,17 +6,19 @@
 
 ## Project status
 
-Gates 1–4 passed locally, and Khôi accepted CORE-15. UI Polish, GUI forms, task actions, and dashboard enhancements were accepted and merged. CORE-16 passed local verification of the integrated GUI and TaskLang, including browser E04 and E05 and persistence across reload and restart. Nguyen Minh Khoi accepted CORE-16 after the independent review returned **PASS** with no actionable findings and reproduced all 272 passing tests with zero failures, skips, or cancellations. CORE-17, dedicated hosted MongoDB CI, final Gates 5–6 acceptance, and Full MVP acceptance remain pending. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md) · [CORE-16 verification](docs/verification/core-16/README.md#independent-verification-and-owner-acceptance)
+Gates 1–4 passed locally, and Khôi accepted CORE-15. UI Polish, GUI forms, task actions, and dashboard enhancements were accepted and merged. Nguyen Minh Khoi accepted CORE-16 after independent review reproduced 272 passing tests with zero failures, skips, or cancellations. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md) · [CORE-16 verification](docs/verification/core-16/README.md#independent-verification-and-owner-acceptance)
+
+CORE-17 implementation verification passed locally. The independent local review returned **PASS** with no actionable findings and reproduced 272 passing tests with zero failures, skips, or cancellations. Nguyen Minh Khoi authorized preparation of the candidate for publication. Hosted GitHub Actions verification, final CORE-17 acceptance, Gates 5–6 acceptance, and Full MVP acceptance remain pending. [CORE-17 implementation evidence](docs/verification/core-17/README.md) · [Independent review](docs/verification/core-17/README.md#independent-local-review) · [Full MVP local demo](docs/verification/core-17/DEMO.md)
 
 ## Prerequisites
 
 - Git, Node.js 24 LTS, and npm. Local verification used Git `2.53.0.windows.2`, Node.js `24.14.1`, and npm `11.11.0`.
 - To regenerate TaskLang artifacts, install Java and obtain the ANTLR Tool **4.9.2** complete JAR. Windows and Ubuntu verification used Java `25.0.2` LTS. [Get the pinned JAR](https://www.antlr.org/download/antlr-4.9.2-complete.jar).
-- Backend startup requires a configured, reachable MongoDB instance. The default backend test suite runs its database-independent tests with `MONGODB_URI` unset.
+- Backend startup requires a configured, reachable MongoDB instance. CORE-17 used MongoDB `8.3.1`. The default backend test suite runs its database-independent tests with `MONGODB_URI` unset.
 
 ## Run locally
 
-Start MongoDB and set `MONGODB_URI` in the backend environment. For a local instance, copy `backend/.env.example` to `backend/.env` if the file is absent, then check the URI in the copy. Install each package from its lockfile in separate terminals.
+Start MongoDB and set `MONGODB_URI` in the backend environment. For a local instance, copy `backend/.env.example` to `backend/.env` if the file is absent, then check the URI in the copy. The frontend defaults to `/api`. If you want explicit frontend configuration, copy `frontend/.env.example` to `frontend/.env` if the file is absent. Install each package from its lockfile in separate terminals.
 
 ```sh
 cd backend
@@ -30,7 +32,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. The backend verifies the unique task ID index and counter before opening the localhost listener. After startup, both `http://localhost:3000/api/health` and the Vite proxy at `http://localhost:5173/api/health` should return `{"ok":true,"data":{"status":"ok"}}`. Health reports process liveness. Run `npm start` from `backend/` to start the server without watch mode. Stop the servers with Ctrl+C.
+Open `http://localhost:5173`. The backend verifies the unique task ID index and counter before opening the localhost listener. After startup, both `http://localhost:3000/api/health` and the Vite proxy at `http://localhost:5173/api/health` should return `{"ok":true,"data":{"status":"ok"}}`. A request to `http://localhost:5173/api/tasks` checks REST connectivity through the proxy. Run `npm start` from `backend/` to start the server without watch mode. Stop the servers with Ctrl+C. If the default ports are occupied, set `PORT` and use a Vite config that forwards `/api` to that port. [Alternate-port example](docs/verification/core-17/DEMO.md#when-the-default-web-ports-are-in-use)
 
 In the TaskLang console, try `list`, then run `add "Study PPL" @high in 3d #school` with **Analyze** to open the stage details. **Execute** runs the command and refreshes the list after a successful write. Use `show` with the numeric task ID, or try `filter pending @high`. **Return to All** clears a filter or selected view. A list refresh failure offers a read-only retry. [TaskLang commands](docs/DSL_SPEC.md#commands)
 
@@ -45,10 +47,11 @@ Use the package's `.env.example` as a template. The backend reads its optional `
 
 ## Test, build, and regenerate
 
-From the repository root, after installing both packages, run the checks below.
+From the repository root, after installing both packages, run the checks below with `MONGODB_URI` unset in the shell.
 
 ```sh
 npm --prefix backend test
+node --test 'frontend/tests/*.test.mjs'
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
@@ -67,7 +70,7 @@ Remove-Item Env:MONGODB_URI
 MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test npm --prefix backend test
 ```
 
-The full suite includes the Task Service persistence tests and the REST, TaskLang and production process scenarios. The dedicated MongoDB CI job is pending. [Gate 4 evidence](TASKS.md#rest-and-dsl-integration) · [Test fixtures](backend/tests/fixtures/README.md)
+The full suite includes Task Service persistence, REST, TaskLang, and production process scenarios. The CI workflow's dedicated job uses `mongo:8.3.1` on an isolated runner, checks readiness from the runner, and requires zero skipped tests or TODOs. Hosted results are pending. [Test fixtures](backend/tests/fixtures/README.md) · [CORE-17 CI validation](docs/verification/core-17/README.md#mongodb-ci)
 
 ### Regenerate TaskLang artifacts
 
@@ -113,5 +116,6 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | [Roadmap](TASKS.md) | Implementation gates and pending verification |
 | [Core Demo verification](docs/verification/core-demo/README.md) | Core-only baseline, acceptance evidence, and demo walkthrough |
 | [CORE-16 verification](docs/verification/core-16/README.md) | Integrated browser, REST, and MongoDB coverage and reproduction commands |
+| [CORE-17 verification](docs/verification/core-17/README.md) and [local demo](docs/verification/core-17/DEMO.md) | Full MVP acceptance evidence, dedicated MongoDB CI, clean setup, and the presentation walkthrough |
 | [Team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) | Contributor tasks, file ownership, and approved frontend integration contracts |
 | [Shared contributor instructions](AGENTS.md) | Development, testing, and pull request workflow |
