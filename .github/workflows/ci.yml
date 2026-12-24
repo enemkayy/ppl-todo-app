@@ -49,7 +49,9 @@ jobs:
 
   backend-mongodb:
     name: Backend tests with MongoDB
-    runs-on: ubuntu-latest
+    # Use Ubuntu 22.04's 6.8 kernel while MongoDB 8.3.1 rejects Linux 6.19+ (SERVER-121912).
+    # Revisit this temporary pin before the Ubuntu 22.04 runner retires.
+    runs-on: ubuntu-22.04
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/todopp_test
     services:
