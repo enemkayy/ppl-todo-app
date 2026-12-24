@@ -96,12 +96,18 @@ export default function DashboardPage() {
     setTaskForm({ key: formSessions.current, mode, task });
   }
 
-  /** Save through the shared mutation handlers and close the session on success, even if the refresh later fails. */
+  /** Announce the committed form save and close the session independently of the list refresh. */
   async function submitTaskForm(session, fields) {
+    setActionSuccess(null);
     const outcome = session.mode === 'create'
       ? await tasks.createTask(fields)
       : await tasks.updateTask(session.task.id, fields);
-    if (outcome.ok) setTaskForm(current => (current?.key === session.key ? null : current));
+    if (outcome.ok) {
+      const { id } = outcome.data;
+      const action = session.mode === 'create' ? 'Created' : 'Saved changes to';
+      setActionSuccess({ taskId: id, message: `${action} task #${id}.` });
+      setTaskForm(current => (current?.key === session.key ? null : current));
+    }
     return outcome;
   }
 

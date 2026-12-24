@@ -6,7 +6,7 @@
 
 ## Project status
 
-Gates 1–4 passed locally. Khôi accepted CORE-15 and the task card presentation refinement after the independent focused follow-up returned **PASS**. Local verification covered the clean core-only setup, Chrome walkthrough, pagination, Completed disclosure, and persistence after a browser reload and backend restart. The default backend suite passed 147 tests with 41 MongoDB cases skipped. All 188 passed against the dedicated test URI. Supplementary GUI integration, dedicated MongoDB CI, and Gates 5–6 remain pending. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md)
+Gates 1–4 passed locally, and Khôi accepted CORE-15. UI Polish, GUI forms, task actions, and dashboard enhancements were accepted and merged. CORE-16 passed local verification of the integrated GUI and TaskLang, including browser E04 and E05 and persistence across reload and restart. Nguyen Minh Khoi accepted CORE-16 after the independent review returned **PASS** with no actionable findings and reproduced all 272 passing tests with zero failures, skips, or cancellations. CORE-17, dedicated hosted MongoDB CI, final Gates 5–6 acceptance, and Full MVP acceptance remain pending. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md) · [CORE-16 verification](docs/verification/core-16/README.md#independent-verification-and-owner-acceptance)
 
 ## Prerequisites
 
@@ -93,7 +93,7 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | `.github/` | CI workflow and pull request template |
 | `docs/` | Specifications, UI reference, plans, and verification records |
 
-`DashboardPage` composes the overview heading, TaskLang console, and task list. It connects `useTasks` and `useDSL` and passes the approved date, counts, and loading props to the overview. The form, toolbar, full guide, and row actions have approved integration points for their feature owners. [Frontend state architecture](docs/ARCHITECTURE.md#frontend-state)
+`DashboardPage` composes the overview, TaskLang console, toolbar, task list, and task dialogs. The console and GUI share the collection and mutation handlers in `useTasks`. The header opens the full DSL Guide. [Frontend state architecture](docs/ARCHITECTURE.md#frontend-state)
 
 | Package | Direct dependencies pinned in the manifests |
 | --- | --- |
@@ -112,5 +112,6 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | [API specification](docs/API_SPEC.md) | REST request, response, and error contracts |
 | [Roadmap](TASKS.md) | Implementation gates and pending verification |
 | [Core Demo verification](docs/verification/core-demo/README.md) | Core-only baseline, acceptance evidence, and demo walkthrough |
+| [CORE-16 verification](docs/verification/core-16/README.md) | Integrated browser, REST, and MongoDB coverage and reproduction commands |
 | [Team assignment plan](docs/plans/TEAM_ASSIGNMENT.md) | Contributor tasks, file ownership, and approved frontend integration contracts |
 | [Shared contributor instructions](AGENTS.md) | Development, testing, and pull request workflow |

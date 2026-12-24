@@ -19,10 +19,10 @@ function isEnterKey(event) {
   return event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter';
 }
 
-/** Return focus to the control that opened the form, or to its replacement if the list re-rendered it. */
+/** Return focus to the opener or the list heading if the All reset hid the edited row. */
 function restoreFocus(opener) {
   if (!(opener instanceof HTMLElement)) return;
-  const target = opener.isConnected ? opener : (opener.id ? document.getElementById(opener.id) : null);
+  const target = opener.isConnected ? opener : document.getElementById(opener.id) ?? document.getElementById('tasks-title');
   target?.focus();
 }
 

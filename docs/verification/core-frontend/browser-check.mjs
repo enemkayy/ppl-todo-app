@@ -1078,10 +1078,17 @@ mongoTest('core frontend browser walkthrough', async (_t, fixture) => {
   await click('#completed-toggle');
   await click('button[aria-label="Next completed page"]');
   await click('button[aria-label="Next pending page"]');
-  await run('list', 'Analyze', 'Analysis passed.');
+  const beforeAnalyze = await fixture.snapshot();
+  const requestsBeforeAnalyze = host.traffic.length;
+  const visibleTasks = [await ids(pending), await ids(completed)];
+  await run('filter completed @low', 'Analyze', 'Analysis passed.');
+  assert.deepEqual(await view('criteria'), { priority: 'high' });
   assert.equal(await view('groups.pending.page'), 2);
   assert.equal(await view('groups.completed.page'), 2);
   assert.equal(await view('completedExpanded'), true);
+  assert.deepEqual([await ids(pending), await ids(completed)], visibleTasks);
+  assert.deepEqual(host.traffic.slice(requestsBeforeAnalyze), ['POST ' + analyze]);
+  assert.deepEqual(await fixture.snapshot(), beforeAnalyze);
   await js('window.scrollTo(0,0)'); await screenshot('desktop-tasklang-details');
   const target = completedIds.at(-1);
   await run('show ' + target, 'Execute', 'Found task #' + target + '.');
