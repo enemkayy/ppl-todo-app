@@ -2,7 +2,7 @@
 
 **Implementation verification passed locally.** The implementation replay matched the 272 passing tests accepted in CORE-16 and passed the clean setup, dedicated MongoDB job commands, and Full MVP demo. [Accepted CORE-16 evidence](../core-16/README.md#independent-verification-and-owner-acceptance) · [Implementation results](#commands-and-measured-results)
 
-**Independent local review returned PASS** with no actionable findings and reproduced 272 passing tests with zero failures, skips, or cancellations. Nguyen Minh Khoi authorized preparation of the candidate for publication. Hosted GitHub Actions verification, final CORE-17 acceptance, Gates 5–6 acceptance, and Full MVP acceptance remain pending. [Independent review](#independent-local-review) · [Full MVP checklist](../../plans/TEAM_ASSIGNMENT.md#full-mvp-ready)
+**Independent local review returned PASS** with no actionable findings and reproduced 272 passing tests with zero failures, skips, or cancellations. Nguyen Minh Khoi authorized preparation for publication. After all four hosted jobs passed on the corrected PR head, he accepted CORE-17, Gates 5–6, and the Full MVP. [Independent review](#independent-local-review) · [Final owner acceptance](#final-owner-acceptance) · [Full MVP checklist](../../plans/TEAM_ASSIGNMENT.md#full-mvp-ready)
 
 ## Candidate and plan
 
@@ -29,7 +29,7 @@ Verification ran on Windows 11 26H2 build `26300.10251` with PowerShell, Git `2.
 | Loading, empty, stale and error states, and page clamping | Verified loading, initial load failure and retry, empty collection and filter, same-view read/retry clamping, and successful reset to All with pages at 1 and Completed collapsed. Verified separate mutation success and failed-refresh feedback, and request overlap and duplicate suppression. [Core views](../core-frontend/browser-check.mjs) · [Forms](../gui-task-form/browser-check.mjs) · [Actions](../gui-task-actions/browser-check.mjs) | Pass |
 | Approved UI and accessibility | Browser exercised native keyboard operation, visible focus, accessible group and page names, current and expanded states, modal focus, hidden content, status and error cues, and 1200, 360, and 320 CSS pixels where applicable. Core console polish covered caret, Unicode, paste, IME, and contrast. The reference image matched its original bytes. Frontend lint and build passed. [UI design](../../../DESIGN.md) · [Core browser](../core-frontend/browser-check.mjs) · [Action layouts](../gui-task-actions/browser-check.mjs) · [Guide layouts](../gui-dashboard/browser-check.mjs) | Pass |
 | Gate 6 setup, generation, and demo | Clean lockfile installs, README environment examples, backend dev and production scripts, Vite proxy, direct and proxied health, real browser REST, all regression suites, verified ANTLR JAR and generated artifacts, and the disposable Full MVP demo passed. [Commands](#commands-and-measured-results) · [Demo](DEMO.md) | Pass locally |
-| Gate 6 hosted CI and final acceptance | Independent CORE-17 local review returned PASS. The first hosted run passed three jobs and failed during MongoDB service initialization. Hosted validation of the runner correction and final human acceptance are outstanding. [Hosted failure and correction](#hosted-failure-and-runner-correction) · [Independent review](#independent-local-review) | Pending |
+| Gate 6 hosted CI and final acceptance | Independent local review returned PASS. All four jobs passed on the corrected PR head after the initial MongoDB service failure. Nguyen Minh Khoi accepted CORE-17, Gates 5–6, and the Full MVP. [Hosted verification](#successful-hosted-verification) · [Final owner acceptance](#final-owner-acceptance) | Accepted |
 
 ## MongoDB CI
 
@@ -47,7 +47,20 @@ The job log identifies `ubuntu-latest` as Ubuntu 26.04 image `20261214.36.1`. It
 
 The pin is temporary. GitHub began deprecating Ubuntu 22.04 on September 17, 2026, has scheduled brownouts starting March 23, 2027, and plans to retire the runner on April 17, 2027. Move the job to a supported runner and MongoDB combination before the brownouts. [GitHub runner deprecation schedule](https://github.com/actions/runner-images/issues/14254)
 
-For the correction, `actionlint -color=false .github/workflows/ci.yml` passed with version 1.7.12. A clean checkout with the corrected workflow passed the locked backend install, the exact `mongosh` health expression, and both MongoDB `run:` blocks against native MongoDB 8.3.1. The strict run reported **188 passed, 0 failed, 0 skipped, 0 cancelled, 0 TODOs**. The separate default `npm test` run reported 147 passed and the expected 41 skips. Missing or disallowed URIs, an unreachable MongoDB instance, unexpected skips or TODOs, and missing or empty TAP summaries all failed as intended. An upstream failure still propagated its exit code through a passing-looking summary. Docker Desktop's Linux engine was unavailable locally. Hosted service startup on the corrected PR head remains pending.
+For the correction, `actionlint -color=false .github/workflows/ci.yml` passed with version 1.7.12. A clean checkout with the corrected workflow passed the locked backend install, the exact `mongosh` health expression, and both MongoDB `run:` blocks against native MongoDB 8.3.1. The strict run reported **188 passed, 0 failed, 0 skipped, 0 cancelled, 0 TODOs**. The separate default `npm test` run reported 147 passed and the expected 41 skips. Missing or disallowed URIs, an unreachable MongoDB instance, unexpected skips or TODOs, and missing or empty TAP summaries all failed as intended. An upstream failure still propagated its exit code through a passing-looking summary. Docker Desktop's Linux engine was unavailable locally. The subsequent hosted run verified service startup on the corrected PR head. [Hosted verification](#successful-hosted-verification)
+
+### Successful hosted verification
+
+All four jobs in PR #17's corrected hosted run passed on the verified head `af7c5734e650fe53d7e0356098bc7fbd9725135c`. [GitHub Actions run](https://github.com/enemkayy/ppl-todo-app/actions/runs/51630835243) · [PR #17](https://github.com/enemkayy/ppl-todo-app/pull/17)
+
+| Hosted job | Result |
+| --- | --- |
+| Frontend lint and build | Passed. |
+| Backend tests | 147 passed, 41 expected MongoDB-dependent skips, zero failures, cancellations, or TODOs. [Job log](https://github.com/enemkayy/ppl-todo-app/actions/runs/51630835243/job/159589437864) |
+| Backend tests with MongoDB | The `mongo:8.3.1` service initialized and reported healthy on Ubuntu 22.04. Runner-side readiness passed. The suite reported **188 passed, 0 failed, 0 skipped, 0 cancelled, 0 TODOs**. [Job log](https://github.com/enemkayy/ppl-todo-app/actions/runs/51630835243/job/159589437435) |
+| ANTLR generation consistency | Passed. |
+
+The hosted counts are separate from the independent local replay of 272 comparable tests. The Ubuntu 22.04 pin remains temporary under the deprecation schedule above.
 
 ## Commands and measured results
 
@@ -150,8 +163,10 @@ The independent local review returned **PASS** with no actionable findings. The 
 | Actual Full MVP demo | Ran on disposable MongoDB using the documented alternate web ports. Verified live analysis and diagnostics, task and counter no-write snapshots, both GUI/TaskLang directions, the 23-task seed and independent pages, overview invariants, persistence after reload and backend restart, and both deletion paths. [Walkthrough](DEMO.md) |
 | Snapshot, scope, and cleanup | The 175-file SHA-256 inventories were stable before and after review. `CLAUDE.md` matched across checkouts after newline normalization. Protected application, contract, grammar, generated, dependency, and historical evidence files matched CORE-16. The approved UI reference matched its original bytes. Cleanup found zero guarded fixture databases and browser profiles and removed the demo data, temporary Vite config, owned processes, and review checkout. |
 
-The local Docker engine was unavailable. The review verified the native MongoDB command path and the published Linux image manifest. The service container, port publication, and runner orchestration await hosted GitHub Actions verification.
+The local Docker engine was unavailable. The review verified the native MongoDB command path and the published Linux image manifest. The subsequent hosted run verified the corrected job. [Hosted verification](#successful-hosted-verification)
 
-## Handoff
+## Final owner acceptance
 
-Nguyen Minh Khoi authorized preparation of the candidate for publication following the independent local PASS. PR #17's initial hosted run exposed the MongoDB runner incompatibility. Hosted GitHub Actions verification on the corrected PR head, final CORE-17 acceptance, Gates 5–6 acceptance, and Full MVP acceptance remain pending. Browser coverage is headless Chrome on Windows, including narrow viewport and simulated IME checks. Firefox, Safari, physical mobile devices, OS IME candidate windows, and screen-reader speech were outside the local runs.
+On December 25, 2026, Nguyen Minh Khoi accepted **CORE-17, Gates 5–6, and Full MVP Ready** against the approved project requirements at verified PR #17 head `af7c5734e650fe53d7e0356098bc7fbd9725135c`. Gates 1–6 are complete. [Approved MVP requirements](../../../PRODUCT.md#mvp-acceptance) · [Independent review](#independent-local-review) · [Hosted verification](#successful-hosted-verification)
+
+Browser coverage is headless Chrome on Windows, including narrow viewport and simulated IME checks. Firefox, Safari, physical mobile devices, OS IME candidate windows, and screen-reader speech were outside the local runs.

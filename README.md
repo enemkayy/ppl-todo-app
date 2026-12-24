@@ -8,7 +8,7 @@
 
 Gates 1–4 passed locally, and Khôi accepted CORE-15. UI Polish, GUI forms, task actions, and dashboard enhancements were accepted and merged. Nguyen Minh Khoi accepted CORE-16 after independent review reproduced 272 passing tests with zero failures, skips, or cancellations. [Core Demo evidence and walkthrough](docs/verification/core-demo/README.md) · [CORE-16 verification](docs/verification/core-16/README.md#independent-verification-and-owner-acceptance)
 
-CORE-17 implementation verification passed locally. The independent local review returned **PASS** with no actionable findings and reproduced 272 passing tests with zero failures, skips, or cancellations. Nguyen Minh Khoi authorized preparation of the candidate for publication. Hosted GitHub Actions verification, final CORE-17 acceptance, Gates 5–6 acceptance, and Full MVP acceptance remain pending. [CORE-17 implementation evidence](docs/verification/core-17/README.md) · [Independent review](docs/verification/core-17/README.md#independent-local-review) · [Full MVP local demo](docs/verification/core-17/DEMO.md)
+**Gates 1–6 are complete.** Nguyen Minh Khoi accepted CORE-17, Gates 5–6, and Full MVP Ready on December 25, 2026. The independent local review returned **PASS** with no actionable findings and reproduced 272 passing tests with zero failures, skips, or cancellations. All four hosted CI jobs passed on PR #17 head `af7c5734e650fe53d7e0356098bc7fbd9725135c`. [CORE-17 evidence and acceptance](docs/verification/core-17/README.md) · [Hosted CI run](https://github.com/enemkayy/ppl-todo-app/actions/runs/51630835243) · [Full MVP local demo](docs/verification/core-17/DEMO.md)
 
 ## Prerequisites
 
@@ -70,7 +70,7 @@ Remove-Item Env:MONGODB_URI
 MONGODB_URI=mongodb://127.0.0.1:27017/todopp_test npm --prefix backend test
 ```
 
-The full suite includes Task Service persistence, REST, TaskLang, and production process scenarios. The CI workflow's dedicated job uses `mongo:8.3.1` on an isolated runner, checks readiness from the runner, and requires zero skipped tests or TODOs. Hosted results are pending. [Test fixtures](backend/tests/fixtures/README.md) · [CORE-17 CI validation](docs/verification/core-17/README.md#mongodb-ci)
+The full suite includes Task Service persistence, REST, TaskLang, and production process scenarios. The dedicated CI job uses `mongo:8.3.1` on an isolated runner, checks readiness, and requires zero skipped tests or TODOs. The corrected hosted MongoDB job passed all 188 tests. The default backend job passed 147 tests with 41 expected MongoDB-dependent skips. [Test fixtures](backend/tests/fixtures/README.md) · [Hosted verification](docs/verification/core-17/README.md#successful-hosted-verification)
 
 ### Regenerate TaskLang artifacts
 
@@ -113,7 +113,7 @@ The [Gate 1 evidence](docs/verification/gate-1-antlr.md) includes the checksum a
 | [Architecture](docs/ARCHITECTURE.md) and [offline visual companion](docs/ARCHITECTURE.html) | Components, data flow, and persistence |
 | [TaskLang specification](docs/DSL_SPEC.md) | Commands, grammar, semantics, and planned language tests |
 | [API specification](docs/API_SPEC.md) | REST request, response, and error contracts |
-| [Roadmap](TASKS.md) | Implementation gates and pending verification |
+| [Roadmap](TASKS.md) | Implementation gates and acceptance status |
 | [Core Demo verification](docs/verification/core-demo/README.md) | Core-only baseline, acceptance evidence, and demo walkthrough |
 | [CORE-16 verification](docs/verification/core-16/README.md) | Integrated browser, REST, and MongoDB coverage and reproduction commands |
 | [CORE-17 verification](docs/verification/core-17/README.md) and [local demo](docs/verification/core-17/DEMO.md) | Full MVP acceptance evidence, dedicated MongoDB CI, clean setup, and the presentation walkthrough |
